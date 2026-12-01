@@ -36,12 +36,21 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
   let lastGen = 1;
   let lastProgress = 0;
 
+  const seedAlias: Alias[] = [];
+
+  const unshield = (expr:Expr):Expr => expr.traverse( e => {
+    for (const alias of seedAlias) {
+      if (e === alias)
+        return alias.impl;
+    }
+  }) ?? expr;
+
   function yieldMe<T> (expr: Expr, got: SearchCallbackResult<T>, gen: number): SearchProgress<T> {
     const newGen = gen > lastGen;
     if (newGen)
       lastGen = gen;
     return {
-      ...(got.found !== undefined ? { expr, found: got.found } : {}),
+      ...(got.found !== undefined ? { expr: unshield(expr), found: got.found } : {}),
       ...(got.stop !== undefined ? { stop: got.stop } : {}),
       total,
       probed,
@@ -61,7 +70,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
     if (!options.noskip && props.expr && seen.has(props.expr + ''))
       return {};
     seen.add(props.expr + '');
-    let got = predicate(expr, props);
+    let got = predicate(unshield(expr), props);
     probed++;
     if (typeof got !== 'object')
       got = { offset: got ?? 0 };
@@ -74,7 +83,10 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
   }
 
   for (const expr of seed) {
-    const got = push(expr);
+    const shielded = expr.size === 1 ? expr : new Alias(expr + '', expr);
+    if (shielded !== expr && shielded instanceof Alias)
+      seedAlias.push(shielded);
+    const got = push(shielded);
     if (got.found !== undefined || got.stop)
       yield yieldMe(expr, got, 0);
     if (got.stop)
@@ -93,10 +105,12 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
       next.expr.apply(next.expr)]) {
       const got = push(expr);
       const gen = Math.floor(got.score ?? 0);
-      if (got.found !== undefined || gen > lastGen || total > lastProgress + progressInterval) {
+      if (got.found !== undefined || got.stop || gen > lastGen || total > lastProgress + progressInterval) {
         yield yieldMe(expr, got, expr.size);
         lastProgress = total;
       }
+      if (got.stop)
+        return;
     }
 
     terms.push(next.expr);
