@@ -24,6 +24,8 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
   const weights = { ...WEIGHTS, ...options.weights };
   const infer: InferOptions = { max: options.max, maxArgs: options.maxArgs, maxSize: options.maxSize };
   const progressInterval = options.progressInterval ?? 1000;
+  const tries = options.tries ?? Infinity;
+  const depth = options.depth ?? Infinity;
 
   // search state
   const queue: TinyQueue<QueueEntry> = new TinyQueue([], (a: QueueEntry, b: QueueEntry) => a.score - b.score);
@@ -46,6 +48,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
   }) ?? expr;
 
   function yieldMe<T> (expr: Expr, got: SearchCallbackResult<T>, gen: number): SearchProgress<T> {
+    gen = Math.floor(gen);
     const newGen = gen > lastGen;
     if (newGen)
       lastGen = gen;
@@ -62,9 +65,10 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
 
   const push = (expr: Expr): SearchCallbackResult<T> & { score?: number } => {
     // console.log('Trying expr = ' + expr);
-
     total++;
-    if (expr.size > (options.depth ?? Infinity))
+    if (total > tries)
+      return { stop: true };
+    if (expr.size > depth)
       return {};
     const props = expr.infer(infer);
     if (!options.noskip && props.expr && seen.has(props.expr + ''))
@@ -104,9 +108,9 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
       ...terms.map(x => next.expr.apply(x)),
       next.expr.apply(next.expr)]) {
       const got = push(expr);
-      const gen = Math.floor(got.score ?? 0);
+      const gen = expr.size;
       if (got.found !== undefined || got.stop || gen > lastGen || total > lastProgress + progressInterval) {
-        yield yieldMe(expr, got, expr.size);
+        yield yieldMe(expr, got, gen);
         lastProgress = total;
       }
       if (got.stop)
