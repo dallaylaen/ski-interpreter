@@ -19,6 +19,7 @@
 const fs = require('node:fs/promises');
 const { performance } = require('perf_hooks');
 const { SKI } = require('../lib/ski-interpreter.cjs');
+const { stat, compareNum } = require('./lib/stats');
 
 const [_node, _script, action, file] = process.argv;
 
@@ -42,13 +43,6 @@ function compare (current, baseline) {
       console.log(`  ${param}: ` + compareNum(c[param], b[param]));
     }
   }
-}
-
-function compareNum (current, baseline) {
-  if (!baseline)
-    return '' + current;
-  const relative = 100 * (current - baseline) / baseline;
-  return current.toFixed(2) + ' (' + (relative > 0 ? '+' : '') + relative.toFixed(1) + '%)';
 }
 
 function benchCases() {
@@ -98,24 +92,6 @@ function bench (fun, options = {}) {
   return {
     ...stat(values, { trim }),
   };
-}
-
-// skipping a perfect stats-logscale use case
-function stat (values, options = {}) {
-  const trim = options.trim ?? 0;
-  const sorted = values.slice().sort((a, b) => a - b)
-    .slice(0, values.length * (1 - trim));
-  const sum = sorted.reduce((a, b) => a + b, 0);
-  const sumsq = sorted.reduce((a, b) => a + b * b, 0);
-
-  return {
-    count:  sorted.length,
-    mean:   sum / sorted.length,
-    stdev:  Math.sqrt(sumsq / sorted.length - (sum / sorted.length) ** 2),
-    min:    sorted[0],
-    median: sorted[Math.floor(sorted.length * 0.5)],
-    p95:    sorted[Math.floor(sorted.length * 0.95)],
-  }
 }
 
 function clone(expr) {
