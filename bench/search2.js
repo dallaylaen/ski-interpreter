@@ -6,30 +6,10 @@
  *  Unlike bench.js, this script does not try to tune search2 itself -
  *  it just runs a fixed list of "find term X built from basis Y" cases
  *  and reports how expensive the search was, so that a human can tweak
- *  the WEIGHTS in src/search2.ts (or pass --weights/--options below)
- *  and see whether a change made things better or worse.
+ *  the WEIGHTS in src/search2.ts (or pass --weights/--options) and see
+ *  whether a change made things better or worse.
  *
- *  Run with `node search2.js` to print a table to console.
- *  Run with `node search2.js save > baseline.json` to save results for later comparison.
- *  Run with `node search2.js compare baseline.json` to compare current results with a saved baseline.
- *
- *  Optional flags (apply to every case):
- *    --weights='{"duplicate":3}'   merged on top of the default search2 weights
- *    --options='{"tries":200000}' merged on top of the default search options
- *    -n=<number>                  how many timing samples to collect per case (default 1).
- *                                  WARNING: this re-runs every case n times, so total
- *                                  wall time scales ~linearly with n - found/total/probed/gen
- *                                  are exact after a single run and do not need repeats;
- *                                  only increase -n if you specifically need stabler
- *                                  duration stats (mean/stdev/median/p95).
- *
- *  For each case we report:
- *    - found: whether the target was located at all within the tries budget
- *    - total: number of terms generated (search2's `total`)
- *    - probed: number of distinct terms actually run through the predicate
- *    - gen: generation at which the search stopped
- *    - duration: trimmed mean/stdev/median/p95 wall time in ms, over -n repeats
- *      (total/probed/gen/found are deterministic, so they are not repeated)
+ *  Run `node bench/search2.js --help` for full usage and options.
  */
 
 const fs = require('node:fs/promises');
@@ -57,11 +37,48 @@ const CASES = [
 
 const DEFAULT_OPTIONS = { tries: 100_000 };
 
+const USAGE = `Usage: node bench/search2.js [save|compare <file>] [options]
+
+Reporting harness for tuning SKI.extras.search2(). Runs a fixed list of
+"find term X built from basis Y" cases and reports how expensive the
+search was, so you can tweak WEIGHTS in src/search2.ts (or pass
+--weights/--options below) and see whether a change helped or hurt.
+
+Modes:
+  (no action)        print a results table + summary to console (default)
+  save               print raw JSON results to stdout, e.g.:
+                       node bench/search2.js save > baseline.json
+  compare <file>     compare current results against a saved baseline, e.g.:
+                       node bench/search2.js compare baseline.json
+
+Options:
+  --weights='{"duplicate":3}'
+                     merged on top of the default search2 scoring weights
+  --options='{"tries":200000}'
+                     merged on top of the default search options
+  -n=<number>        how many timing samples to collect per case (default 1).
+                     WARNING: this re-runs every case n times, so total wall
+                     time scales ~linearly with n - found/total/probed/gen
+                     are exact after a single run and do not need repeats;
+                     only increase -n if you specifically need stabler
+                     duration stats (mean/stdev/median/p95).
+  -h, --help         show this help and exit
+
+Per case, the table reports:
+  found    whether the target was located at all within the tries budget
+  total    number of terms generated (search2's \`total\`)
+  probed   number of distinct terms actually run through the predicate
+  gen      generation at which the search stopped
+  duration trimmed mean/p95 wall time in ms, over -n repeats
+`;
+
 function parseFlags (argv) {
-  const flags = { weights: undefined, options: undefined, n: 1 };
+  const flags = { weights: undefined, options: undefined, n: 1, help: false };
   const positional = [];
   for (const arg of argv) {
-    if (arg.startsWith('--weights=')) {
+    if (arg === '-h' || arg === '--help') {
+      flags.help = true;
+    } else if (arg.startsWith('--weights=')) {
       flags.weights = JSON.parse(arg.slice('--weights='.length));
     } else if (arg.startsWith('--options=')) {
       flags.options = JSON.parse(arg.slice('--options='.length));
@@ -78,7 +95,9 @@ const [_node, _script, ...rest] = process.argv;
 const { flags, positional } = parseFlags(rest);
 const [action, file] = positional;
 
-if (action === 'compare') {
+if (flags.help) {
+  console.log(USAGE);
+} else if (action === 'compare') {
   fs.readFile(file).then(content => {
     const old = JSON.parse(content.toString());
     compare(runCases(flags), old);
