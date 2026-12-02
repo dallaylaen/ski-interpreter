@@ -24,17 +24,6 @@ export type SearchCallbackResult<T> = {
   stop?: boolean;
 };
 
-/** lower score = better */
-export type ScoringWeights = {
-  normal?: number;
-  proper?: number;
-  duplicate?: number;
-  discard?: number;
-  arity?: number;
-  size?: number;
-  canonicalSize?: number;
-  steps?: number;
-};
 export type SearchOptions = {
   /** maximum generation to search for */
   depth?: number;
@@ -52,8 +41,8 @@ export type SearchOptions = {
   noskip?: boolean;
   /** minimum number of tries between progress yields, default 1000 */
   progressInterval?: number;
-  /** */
-  weights?: ScoringWeights;
+  /** implementation-dependent weights for term scoring. Less = better. */
+  weights?: Record<string, number>;
 };
 export type SearchCallback<T> = (e: Expr, props: TermInfo) => (SearchCallbackResult<T> | number | undefined);
 /** Yielded by the search generator on every progress tick and on each found term. */
