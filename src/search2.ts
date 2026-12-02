@@ -30,7 +30,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
   // search state
   const queue: TinyQueue<QueueEntry> = new TinyQueue([], (a: QueueEntry, b: QueueEntry) => a.score - b.score);
   const seen = new Set<string>();
-  const terms: Expr[] = [];
+  const terms: QueueEntry[] = [];
 
   // search progress meter
   let total = 0;
@@ -103,10 +103,11 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
     // console.log(`Fetched ${next.expr} with score = ${next.score}`);
 
     // now add all possible combinations of new+old to the queue
-    for (const expr of [
-      ...terms.map(x => x.apply(next.expr)),
-      ...terms.map(x => next.expr.apply(x)),
-      next.expr.apply(next.expr)]) {
+    for (const entry of [
+      ...terms.map(x => combine(next, x)),
+      ...terms.map(x => combine(x, next)),
+      combine(next, next)]) {
+      const { expr } = entry;
       const got = push(expr);
       const gen = expr.size;
       if (got.found !== undefined || got.stop || gen > lastGen || total > lastProgress + progressInterval) {
@@ -117,7 +118,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
         return;
     }
 
-    terms.push(next.expr);
+    terms.push(next);
   }
 
   // exhausted
@@ -134,4 +135,12 @@ function getWeight (expr: Expr, props: TermInfo, weights: Required<ScoringWeight
       + (props.expr?.size ?? 0) * weights.canonicalSize
       + (props.steps ?? 0) * weights.steps
   ) / 10);
+}
+
+function combine (fun: QueueEntry, arg: QueueEntry): QueueEntry {
+  return {
+    expr:  fun.expr.apply(arg.expr),
+    score: ((fun.score ?? 0) + (arg.score ?? 0)),
+    props: { normal: false, proper: false }, // unknown
+  }
 }
