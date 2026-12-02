@@ -15,7 +15,8 @@
 const fs = require('node:fs/promises');
 const { SKI } = require('../lib/ski-interpreter.cjs');
 const { bench, compareNum } = require('./lib/stats');
-const { search2 } = SKI.extras;
+const { search, search2 } = SKI.extras;
+let algo = search2;
 
 const CASES = [
   ['C', 'S', 'K'],
@@ -78,6 +79,8 @@ function parseFlags (argv) {
   for (const arg of argv) {
     if (arg === '-h' || arg === '--help') {
       flags.help = true;
+    } else if (arg === '--old') {
+      algo = search;
     } else if (arg.startsWith('--weights=')) {
       flags.weights = JSON.parse(arg.slice('--weights='.length));
     } else if (arg.startsWith('--options=')) {
@@ -151,7 +154,7 @@ function runCase (ski, src, searchOptions, n) {
 }
 
 function drain (base, searchOptions, canon) {
-  const gen = search2(
+  const gen = algo(
     base,
     searchOptions,
     (e, prop) => {
@@ -163,7 +166,9 @@ function drain (base, searchOptions, canon) {
   );
 
   let last;
-  for (last of gen) {} // only interested in the last progress tick
+  for (last of gen) {
+    if (last.found) break;
+  } // only interested in the last progress tick
 
   if (!last)
     throw new Error('no progress emitted');
