@@ -38,6 +38,28 @@ const CASES = [
 
 const DEFAULT_OPTIONS = { tries: 100_000 };
 
+/**
+ *  Objective formula for optimizers (see bench/tune-search.py):
+ *    cost(case) = found ? log(inferred + 1) : PENALTY
+ *    score = sum(cost(case) for case in CASES)
+ *  `inferred` (not `total`/`probed`) is used because it's the step that
+ *  actually does the expensive work (infer()); `total` is cheap symbolic
+ *  construction and saturates near the tries budget regardless of how
+ *  quickly a term is actually found (see USAGE above). `probed` undercounts,
+ *  since duplicate terms still pay the infer() cost but never reach the
+ *  predicate. PENALTY is set well above the worst-case found cost
+ *  (log(tries)), so no amount of successes can make a configuration that
+ *  fails a case look better than one that finds it, however expensively.
+ */
+function scoreOf (results, searchOptions) {
+  const tries = searchOptions.tries ?? Infinity;
+  const penalty = Math.log(tries) + 10;
+  let score = 0;
+  for (const r of Object.values(results))
+    score += r.found ? Math.log(r.inferred + 1) : penalty;
+  return score;
+}
+
 const USAGE = `Usage: node bench/search2.js [save|compare <file>] [options]
 
 Reporting harness for tuning SKI.extras.search2(). Runs a fixed list of
@@ -51,15 +73,20 @@ Modes:
                        node bench/search2.js save > baseline.json
   compare <file>     compare current results against a saved baseline, e.g.:
                        node bench/search2.js compare baseline.json
+  score              print a single objective number (lower = better), suitable
+                       for driving an external optimizer (see bench/tune-search.py), e.g.:
+                       node bench/search2.js score --weights='{"duplicate":3}'
 
 Options:
   --weights='{"duplicate":3}'
                      merged on top of the default search2 scoring weights
   --options='{"tries":200000}'
                      merged on top of the default search options
+  --old              use the older, generations-based SKI.extras.search()
+                     instead of search2() (for comparison)
   -n=<number>        how many timing samples to collect per case (default 1).
                      WARNING: this re-runs every case n times, so total wall
-                     time scales ~linearly with n - found/total/probed/gen
+                     time scales ~linearly with n - found/total/inferred/probed/gen
                      are exact after a single run and do not need repeats;
                      only increase -n if you specifically need stabler
                      duration stats (mean/stdev/median/p95).
@@ -67,8 +94,12 @@ Options:
 
 Per case, the table reports:
   found    whether the target was located at all within the tries budget
-  total    number of terms generated (search2's \`total\`)
-  probed   number of distinct terms actually run through the predicate
+  total    number of candidate terms symbolically constructed (search2's \`total\`).
+           Cheap to generate, so this tends to saturate near the tries budget
+           and is NOT a good proxy for actual cost - see \`inferred\` instead.
+  inferred number of terms actually run through infer() - the expensive step,
+           and the best proxy for the real cost of the search
+  probed   number of distinct terms (post-dedup) actually run through the predicate
   gen      generation at which the search stopped
   duration trimmed mean/p95 wall time in ms, over -n repeats
 `;
@@ -107,20 +138,26 @@ if (flags.help) {
   });
 } else if (action === 'save') {
   console.log(JSON.stringify(runCases(flags)));
+} else if (action === 'score') {
+  console.log(scoreOf(runCases(flags), buildSearchOptions(flags)));
 } else {
   const results = runCases(flags);
   printTable(results);
   printSummary(results);
 }
 
-function runCases ({ weights, options, n }) {
+function buildSearchOptions ({ weights, options }) {
+  return { ...DEFAULT_OPTIONS, ...options, weights: { ...options?.weights, ...weights } };
+}
+
+function runCases (flags) {
   const ski = new SKI();
-  const searchOptions = { ...DEFAULT_OPTIONS, ...options, weights: { ...options?.weights, ...weights } };
+  const searchOptions = buildSearchOptions(flags);
 
   const results = {};
   for (const src of CASES) {
     const label = caseLabel(src);
-    results[label] = runCase(ski, src, searchOptions, n);
+    results[label] = runCase(ski, src, searchOptions, flags.n);
   }
   return results;
 }
@@ -145,10 +182,11 @@ function runCase (ski, src, searchOptions, n) {
   }, { n });
 
   return {
-    found:   !!last.found,
-    total:   last.total,
-    probed:  last.probed,
-    gen:     last.gen,
+    found:    !!last.found,
+    total:    last.total,
+    inferred: last.inferred,
+    probed:   last.probed,
+    gen:      last.gen,
     duration,
   };
 }
@@ -180,10 +218,11 @@ function printTable (results) {
   const rows = {};
   for (const [label, r] of Object.entries(results)) {
     rows[label] = {
-      found:  r.found ? 'yes' : 'NO',
-      total:  r.total,
-      probed: r.probed,
-      gen:    r.gen,
+      found:    r.found ? 'yes' : 'NO',
+      total:    r.total,
+      inferred: r.inferred,
+      probed:   r.probed,
+      gen:      r.gen,
       'duration(ms)': r.duration.mean.toFixed(2),
       p95: r.duration.p95.toFixed(2),
     };
@@ -195,12 +234,13 @@ function printSummary (results) {
   const entries = Object.values(results);
   const foundCount = entries.filter(r => r.found).length;
   const totalTries = entries.reduce((a, r) => a + r.total, 0);
+  const totalInferred = entries.reduce((a, r) => a + r.inferred, 0);
   const totalProbed = entries.reduce((a, r) => a + r.probed, 0);
   const totalDuration = entries.reduce((a, r) => a + r.duration.mean, 0);
 
   console.log(
     `\nfound: ${foundCount}/${entries.length}, ` +
-    `total tries: ${totalTries}, probed: ${totalProbed}, ` +
+    `total tries: ${totalTries}, inferred: ${totalInferred}, probed: ${totalProbed}, ` +
     `sum duration: ${totalDuration.toFixed(2)}ms`
   );
 }
@@ -213,6 +253,7 @@ function compare (current, baseline) {
     console.log(`${label}:${foundFlip ? '  [!] found changed: ' + b.found + ' -> ' + c.found : ''}`);
     console.log(`  found: ${c.found}`);
     console.log(`  total: ${compareNum(c.total, b.total)}`);
+    console.log(`  inferred: ${compareNum(c.inferred, b.inferred)}`);
     console.log(`  probed: ${compareNum(c.probed, b.probed)}`);
     console.log(`  gen: ${compareNum(c.gen, b.gen)}`);
     for (const param of ['mean', 'stdev', 'median', 'p95']) {
