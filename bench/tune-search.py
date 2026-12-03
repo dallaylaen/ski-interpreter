@@ -17,6 +17,7 @@ Usage:
   python3 bench/tune-search.py                      # 50 trials, defaults
   python3 bench/tune-search.py --trials 200 --tries 20000
   python3 bench/tune-search.py --storage sqlite:///tune.db --study-name search2
+  python3 bench/tune-search.py --trial-timeout 15 --timeout 1800   # cap runaway trials and total run time
 
 Requires: pip install optuna
 """
@@ -25,7 +26,9 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
+from typing import Optional
 
 try:
     import optuna
@@ -34,6 +37,11 @@ except ImportError:
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_SCRIPT = HERE / 'search2.js'
+
+# A score worse than any plausible real outcome, used when a trial times out
+# or otherwise fails to produce a usable score, so the optimizer learns to
+# avoid that region without crashing the whole study.
+WORST_SCORE = 1e9
 
 # Current defaults from src/search2.ts's WEIGHTS, used to center the search
 # ranges below. Note: `size` is intentionally excluded - it's defined in
@@ -66,13 +74,16 @@ def suggest_weights(trial: 'optuna.Trial') -> dict:
     }
 
 
-def run_score(script: Path, node: str, weights: dict, options: dict) -> float:
+def run_score(script: Path, node: str, weights: dict, options: dict, trial_timeout: Optional[float]) -> float:
     args = [
         node, str(script), 'score',
         '--weights=' + json.dumps(weights),
         '--options=' + json.dumps(options),
     ]
-    result = subprocess.run(args, capture_output=True, text=True)
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=trial_timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f'timed out after {trial_timeout}s')
     if result.returncode != 0:
         raise RuntimeError(
             f'bench/search2.js score failed (exit {result.returncode}):\n{result.stderr}'
@@ -95,6 +106,14 @@ def main():
     parser.add_argument('--storage', default=None,
                          help='Optuna storage URL (e.g. sqlite:///tune.db) to persist/resume a study')
     parser.add_argument('--jobs', type=int, default=1, help='parallel trials (default: 1)')
+    parser.add_argument('--trial-timeout', type=float, default=30,
+                         help='max seconds to let a single trial\'s node subprocess run before '
+                              'killing it (default: 30; some weight combinations can make search2 '
+                              'run very slowly or effectively forever). Pass 0 to disable.')
+    parser.add_argument('--timeout', type=float, default=None,
+                         help='max total seconds for the whole tuning run (default: unbounded, '
+                              'runs --trials trials no matter how long that takes). Whichever of '
+                              '--trials/--timeout is reached first stops the study.')
     parser.add_argument('--seed-defaults', action='store_true',
                          help='enqueue the current src/search2.ts WEIGHTS as the first trial, '
                               'so the optimizer has a known-good baseline to beat')
@@ -105,10 +124,17 @@ def main():
         sys.exit(f'script not found: {script}')
 
     options = {'tries': args.tries}
+    trial_timeout = args.trial_timeout or None  # 0 -> None (disabled)
 
     def objective(trial: 'optuna.Trial') -> float:
         weights = suggest_weights(trial)
-        return run_score(script, args.node, weights, options)
+        start = time.monotonic()
+        try:
+            return run_score(script, args.node, weights, options, trial_timeout)
+        except RuntimeError as e:
+            elapsed = time.monotonic() - start
+            print(f'[trial {trial.number}] failed after {elapsed:.1f}s: {e}', file=sys.stderr)
+            return WORST_SCORE
 
     study = optuna.create_study(
         direction='minimize',
@@ -120,7 +146,7 @@ def main():
     if args.seed_defaults:
         study.enqueue_trial(DEFAULTS)
 
-    study.optimize(objective, n_trials=args.trials, n_jobs=args.jobs)
+    study.optimize(objective, n_trials=args.trials, n_jobs=args.jobs, timeout=args.timeout)
 
     print('\nBest score:', study.best_value)
     print('Best weights (paste into src/search2.ts WEIGHTS, or pass as --weights to bench/search2.js):')
