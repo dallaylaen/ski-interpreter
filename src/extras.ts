@@ -59,9 +59,26 @@ export type SearchProgress<T> = {
   newGen?: boolean;
   /** The current generation number, starting from 0 for the seed generation. */
   gen: number;
-  /** The number of terms generated so far. */
+  /** The number of terms generated so far. In search(), this always means
+   *  "terms actually inferred"; in search2(), this is the number of candidate
+   *  terms symbolically constructed (cheap), which may be greater than
+   *  `inferred` since candidates can be sitting in internal queues,
+   *  not yet inferred/probed, when the search stops.
+   */
   total: number;
-  /** The number of terms excluding duplicates. Will == total if noskip is true or infer is false. */
+  /** The number of terms that were actually run through infer(), i.e. the
+   *  expensive step. For search(), always equals `total` (every generated
+   *  term is inferred immediately) unless `infer: false`, in which case it
+   *  is 0. For search2(), `inferred <= total`: candidates are only inferred
+   *  once dequeued from the internal preQueue, so a search that stops early
+   *  (found or ran out of tries) will likely have un-inferred stragglers.
+   */
+  inferred: number;
+  /** The number of terms that were actually passed to the predicate, i.e.
+   *  `inferred` minus those recognized as duplicates (same canonical form
+   *  already seen) and skipped before the predicate call.
+   *  probed <= inferred <= total.
+   */
   probed: number;
   /**  The entire search cache reference.
    *   Should not be modified.
@@ -229,6 +246,7 @@ function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCal
   const cache: Expr[][] = [[]];
   let gen = 0;
   let total = 0;
+  let inferred = 0;
   let probed = 0;
   const seen: {[s: string]: boolean} = {};
 
@@ -244,6 +262,8 @@ function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCal
     = (term: Expr) => {
       total++;
       const props = infer ? term.infer({ max: options.max, maxArgs: options.maxArgs, maxSize: options.maxSize }) : dummyProps;
+      if (infer)
+        inferred++;
       if (hasSeen && props && props.expr) {
         // skip seen terms if allowed to
         const key = String(props.expr);
@@ -260,10 +280,10 @@ function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCal
   for (const term of seed) {
     const { res } = maybeProbe(term);
     if (res.found !== undefined)
-      yield { expr: term, found: res.found, gen: 0, total, probed, cache };
+      yield { expr: term, found: res.found, gen: 0, total, inferred, probed, cache };
     if (res.stop) {
       // ensure at least one progress tick is always yielded
-      yield { stop: true, gen: 0, total, probed, cache };
+      yield { stop: true, gen: 0, total, inferred, probed, cache };
       return;
     }
     store(term, 0, res.offset ?? 0);
@@ -272,7 +292,7 @@ function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCal
   let lastProgress = 0;
 
   for (gen = 1; gen < depth; gen++) {
-    yield { newGen: true, gen, total, probed, cache };
+    yield { newGen: true, gen, total, inferred, probed, cache };
     if (!hasUpperHalf(gen, cache))
       break;
 
@@ -282,20 +302,20 @@ function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCal
       for (const a of cache[gen - i - 1] || []) {
         for (const b of cache[i] || []) {
           if (total >= (options.tries ?? Infinity)) {
-            yield { stop: true, gen, total, probed, cache };
+            yield { stop: true, gen, total, inferred, probed, cache };
             return;
           }
           if (total - lastProgress >= progressInterval) {
-            yield { gen, total, probed, cache };
+            yield { gen, total, inferred, probed, cache };
             lastProgress = total;
           }
           const term = a.apply(b);
           const { res, props } = maybeProbe(term);
 
           if (res.found !== undefined)
-            yield { expr: term, found: res.found, gen, total, probed, cache };
+            yield { expr: term, found: res.found, gen, total, inferred, probed, cache };
           if (res.stop) {
-            yield { stop: true, gen, total, probed, cache };
+            yield { stop: true, gen, total, inferred, probed, cache };
             return;
           }
           if ((res.offset ?? 0) < 0)
@@ -312,7 +332,7 @@ function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCal
   }
 
   // last hopeless progress tick
-  yield { stop: true, gen, total, probed, cache };
+  yield { stop: true, gen, total, inferred, probed, cache };
 }
 
 /**

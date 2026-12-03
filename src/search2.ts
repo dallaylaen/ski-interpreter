@@ -35,6 +35,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
 
   // search progress meter
   let total = 0;
+  let inferred = 0;
   let probed = 0;
   let lastGen = 1;
   let lastProgress = 0;
@@ -57,6 +58,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
       ...(got.found !== undefined ? { expr: unshield(expr), found: got.found } : {}),
       ...(got.stop !== undefined ? { stop: got.stop } : {}),
       total,
+      inferred,
       probed,
       gen:   lastGen,
       newGen,
@@ -71,6 +73,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
     if (expr.size > depth)
       return {};
     const props = expr.infer(infer);
+    inferred++;
     if (!options.noskip && props.expr && seen.has(props.expr + ''))
       return {};
     seen.add(props.expr + '');
