@@ -9,6 +9,35 @@ const { search2, deepFormat } = SKI.extras;
 const ski = new SKI();
 
 describe('search2 (heap based)', () => {
+  it('can enumerate all terms', () => {
+    const seed = [SKI.I, SKI.K, SKI.S];
+
+    // infinite stream of terms
+    const gen = search2(
+      seed,
+      {},
+      (_, props) => (props.normal ? { found: props } : -1)
+    );
+
+    const trace = [];
+    for (let i = 0; i < 100; i++) {
+      const progress = gen.next().value;
+      if (!progress.found || !progress.expr)
+        continue;
+      trace.push(progress.expr);
+      try {
+        expect(progress.expr.size).to.be.lessThan(10, 'term size');
+        expect(progress.found.arity).to.be.lessThan(10, 'term arity');
+      } catch (err) {
+        if (err instanceof Error)
+          err.message = err.message + '; terms so far: ' + deepFormat(trace);
+        throw err;
+      }
+    }
+
+    expect(trace.length).to.be.greaterThan(50, 'at least 50 valid terms generated (no spam)');
+  });
+
   describe('converges on simple tasks', () => {
     it('I', () => {
       const { x } = SKI.vars();
@@ -32,7 +61,7 @@ describe('search2 (heap based)', () => {
 
       for (const progress of gen) {
         trace.push(progress);
-        expect(trace.length).to.be.lessThan(10);
+        expect(trace.length).to.be.lessThan(10, 'last itersation: ' + JSON.stringify(progress));
       }
 
       expect(trace[trace.length - 1].stop).to.equal(true);
