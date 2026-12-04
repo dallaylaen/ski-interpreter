@@ -4,9 +4,10 @@ import { Alias, Expr, InferOptions, TermInfo } from './expr';
 import { SearchCallback, SearchProgress, SearchOptions, SearchCallbackResult } from './extras';
 
 type QueueEntry = {
-  expr: Expr,
-  props: TermInfo,
-  score: number,
+  expr:    Expr,
+  props:   TermInfo,
+  score:   number,
+  serial:  number,
 };
 
 /** Please make sure all weights work at 0 */
@@ -105,7 +106,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
     };
   }
 
-  const push = (expr: Expr): SearchCallbackResult<T> & { score?: number } => {
+  const push = (expr: Expr, serial: number): SearchCallbackResult<T> & { score?: number } => {
     // console.log('Trying expr = ' + expr);
     if (total > tries)
       return { stop: true };
@@ -124,7 +125,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
       return {};
     const score = getWeight(expr, props, weights) + (got.offset ?? 0);
     // console.log(`Score of ${expr} = ${score}`);
-    queue.push({ expr, props, score });
+    queue.push({ expr, props, score, serial });
     return { ...got, score };
   }
 
@@ -132,8 +133,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
     const shielded = expr.size === 1 ? expr : new Alias(expr + '', expr);
     if (shielded !== expr && shielded instanceof Alias)
       seedAlias.push(shielded);
-    total++;
-    const got = push(shielded);
+    const got = push(shielded, ++total);
     if (got.found !== undefined || got.stop)
       yield yieldMe(expr, got, 0);
     if (got.stop)
@@ -149,15 +149,13 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
 
     // now add all possible combinations of new+old to the queue
     if (total < tries) {
-      for (const entry of [
-        ...terms.map(x => combine(next, x, weights)),
-        ...terms.map(x => combine(x, next, weights)),
-        combine(next, next, weights)]) {
+      for (const [fun, arg] of [
+        ...terms.map(x => [next, x]),
+        ...terms.map(x => [x, next]),
+        [next, next]]) {
         if (total >= tries)
           break; // no more terms, drain queues
-        total++;
-        // TODO drop I foo and K foo bar (except once for every foo)
-        preQueue.push(entry);
+        preQueue.push(combine(fun, arg, weights, ++total));
       }
     }
 
@@ -165,8 +163,8 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
 
     while (preQueue.length && (!queue.length || preQueue.peek()!.score < (2 ** weights.preQueue) * queue.peek()!.score)) {
       const entry = preQueue.pop()!;
-      const { expr } = entry;
-      const got = push(expr);
+      const { expr, serial } = entry;
+      const got = push(expr, serial);
       const gen = expr.size;
       if (got.found !== undefined || got.stop || gen > lastGen || total > lastProgress + progressInterval) {
         yield yieldMe(expr, got, gen);
@@ -195,7 +193,7 @@ function getWeight (expr: Expr, props: TermInfo, weights: Record<WeightKey, numb
   return guardNum(score, `getWeight(${expr})`, weights);
 }
 
-function combine (fun: QueueEntry, arg: QueueEntry, weights: Record<WeightKey, number>): QueueEntry {
+function combine (fun: QueueEntry, arg: QueueEntry, weights: Record<WeightKey, number>, serial: number): QueueEntry {
   const expr = fun.expr.apply(arg.expr);
 
   const penalty
@@ -221,6 +219,7 @@ function combine (fun: QueueEntry, arg: QueueEntry, weights: Record<WeightKey, n
     expr,
     props: { normal: false, proper: false }, // unknown
     score: guardNum(score, `combine(${fun.expr}, ${arg.expr})`, weights),
+    serial,
   }
 }
 
