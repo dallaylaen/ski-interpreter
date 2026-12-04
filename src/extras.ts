@@ -39,6 +39,10 @@ export type SearchOptions = {
   maxSize?: number;
   /** prevents skipping equivalent terms. Always true if infer is false. */
   noskip?: boolean;
+  /** reset all weight defaults and sort terms based solely on their size.
+   *  if weights are also present, they will be added on top.
+   */
+  resetWeights?: boolean;
   /** minimum number of tries between progress yields, default 1000 */
   progressInterval?: number;
   /** implementation-dependent weights for term scoring. Less = better. */
@@ -57,27 +61,17 @@ export type SearchProgress<T> = {
   stop?: boolean;
   /** true = a new generation has started */
   newGen?: boolean;
-  /** The current generation number, starting from 0 for the seed generation. */
+  /** The current generation number, roughly the current term size.
+   *  Terms may be delayed or put forward though.
+   *  The generation number never decreases in the same search.
+   */
   gen: number;
-  /** The number of terms generated so far. In search(), this always means
-   *  "terms actually inferred"; in search2(), this is the number of candidate
-   *  terms symbolically constructed (cheap), which may be greater than
-   *  `inferred` since candidates can be sitting in internal queues,
-   *  not yet inferred/probed, when the search stops.
-   */
+  /** The total number of terms created during the search. */
   total: number;
-  /** The number of terms that were actually run through infer(), i.e. the
-   *  expensive step. For search(), always equals `total` (every generated
-   *  term is inferred immediately) unless `infer: false`, in which case it
-   *  is 0. For search2(), `inferred <= total`: candidates are only inferred
-   *  once dequeued from the internal preQueue, so a search that stops early
-   *  (found or ran out of tries) will likely have un-inferred stragglers.
-   */
+  /** The number of generated terms on which the infer() method was called */
   inferred: number;
-  /** The number of terms that were actually passed to the predicate, i.e.
-   *  `inferred` minus those recognized as duplicates (same canonical form
-   *  already seen) and skipped before the predicate call.
-   *  probed <= inferred <= total.
+  /** The number of terms that were actually passed to the predicate
+   *  Unless inference is turned off, probed <= inferred <= total.
    */
   probed: number;
   /**  The entire search cache reference.
