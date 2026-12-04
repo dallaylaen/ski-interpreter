@@ -9,20 +9,31 @@ type QueueEntry = {
   score: number,
 };
 
+/** Please make sure all weights work at 0 */
 const WEIGHTS = {
-  normal:        -5,
-  proper:        -2,
-  duplicate:     5,
-  discard:       0,
-  arity:         0.1,
-  size:          2,
-  canonicalSize: 0.3,
-  steps:         0.01,
-  preQueue:      2,
+  normal:          -5,
+  proper:          -2,
+  duplicate:       5,
+  discard:         0,
+  arity:           0.1,
+  size:            2,
+  canonicalSize:   0.3,
+  steps:           0.01,
+  preQueue:        2,
+  reducible:       2,
+  doubleDuplicate: 10,
+  weightLinear:    0.1,
+  weightExp:       0.1,
 };
 
+// same keys as above but all values are 0
+const WEIGHTS_ZERO = Object.fromEntries(Object.keys(WEIGHTS).map(k => [k, 0]));
+// hardcode meta-weights so that changing the zeroed ones has some effect
+WEIGHTS_ZERO.weightLinear = 0.1;
+WEIGHTS_ZERO.weightExp = 0.1;
+
 export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: SearchCallback<T>): Generator<SearchProgress<T>> {
-  const weights = { ...WEIGHTS, ...options.weights };
+  const weights = { ...(options.resetWeights ? WEIGHTS_ZERO : WEIGHTS), ...options.weights };
   const infer: InferOptions = { max: options.max, maxArgs: options.maxArgs, maxSize: options.maxSize };
   const progressInterval = options.progressInterval ?? 1000;
   const tries = options.tries ?? Infinity;
@@ -142,7 +153,7 @@ export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: S
 }
 
 function getWeight (expr: Expr, props: TermInfo, weights: Record<string, number>) {
-  return expr.size * 2 ** ((
+  const penalty = (
     (props.normal && !!props.expr ? 0 : -weights.normal)
       + (props.proper ? 0 : -weights.proper)
       + (props.duplicate ? weights.duplicate : 0)
@@ -150,14 +161,24 @@ function getWeight (expr: Expr, props: TermInfo, weights: Record<string, number>
       + (props.arity ?? 0) * weights.arity
       + (props.expr?.size ?? 0) * weights.canonicalSize
       + (props.steps ?? 0) * weights.steps
-  ) / 10);
+  );
+  return expr.size * 2 ** (penalty * weights.weightExp) + penalty * weights.weightLinear;
 }
 
 function combine (fun: QueueEntry, arg: QueueEntry, weights: Record<string, number>): QueueEntry {
+  const expr = fun.expr.apply(arg.expr);
+  const reducible = expr.step().changed ? weights.reducible : 0;
+  const doubleDup = fun.props.duplicate && arg.props.duplicate ? weights.doubleDuplicate : 0;
+
+  const penalty = reducible + doubleDup;
+
+  // a questionable heuristic for score
+  const estimate = ((fun.score / fun.expr.size + arg.score / arg.expr.size)
+             * (fun.expr.size + arg.expr.size) / 2);
+
   return {
-    expr:  fun.expr.apply(arg.expr),
+    expr,
     props: { normal: false, proper: false }, // unknown
-    // a questionable heuristic for score
-    score: (fun.score / fun.expr.size + arg.score / arg.expr.size) * (fun.expr.size + arg.expr.size), // questionable heuristic
+    score: estimate * (2 ** (penalty * weights.weightExp)) + penalty * weights.weightLinear,
   }
 }
