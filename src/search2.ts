@@ -60,20 +60,6 @@ WEIGHTS_ZERO.weightExp = 0.1;
  *  every score downstream with NaN.
  */
 
-/** Throws if `value` is NaN/Infinity, instead of letting a bad score silently
- *  corrupt the search's priority queues (NaN comparisons are always false,
- *  so a single NaN score can make the heap stop reordering entirely).
- *  The most common cause is a typo'd weights key (see WeightKey above)
- *  or a TermInfo field that's unexpectedly undefined.
- */
-function assertFinite (value: number, context: string): number {
-  if (!Number.isFinite(value)) {
-    throw new Error(`search2: computed a non-finite score (${value}) in ${context} - `
-      + 'check for a typo\'d weights key or an undefined TermInfo field');
-  }
-  return value;
-}
-
 export function * search2<T> (seed: Expr[], options: SearchOptions, predicate: SearchCallback<T>): Generator<SearchProgress<T>> {
   const weights = { ...(options.resetWeights ? WEIGHTS_ZERO : WEIGHTS), ...options.weights } as Record<WeightKey, number>;
   const infer: InferOptions = { max: options.max, maxArgs: options.maxArgs, maxSize: options.maxSize };
@@ -206,7 +192,7 @@ function getWeight (expr: Expr, props: TermInfo, weights: Record<WeightKey, numb
       + (props.steps ?? 0) * weights.steps
   );
   const score = expr.size * 2 ** (penalty * weights.weightExp) + penalty * weights.weightLinear;
-  return assertFinite(score, `getWeight(${expr})`);
+  return guardNum(score, `getWeight(${expr})`, weights);
 }
 
 function combine (fun: QueueEntry, arg: QueueEntry, weights: Record<WeightKey, number>): QueueEntry {
@@ -234,6 +220,13 @@ function combine (fun: QueueEntry, arg: QueueEntry, weights: Record<WeightKey, n
   return {
     expr,
     props: { normal: false, proper: false }, // unknown
-    score: assertFinite(score, `combine(${fun.expr}, ${arg.expr})`),
+    score: guardNum(score, `combine(${fun.expr}, ${arg.expr})`, weights),
   }
+}
+
+function guardNum (value: number, context: string, weights: Record<string, number>): number {
+  if (!Number.isFinite(value))
+    throw new Error(`search2: garbled score=(${value}) in ${context}; weights=${JSON.stringify(weights)}`);
+
+  return value;
 }
