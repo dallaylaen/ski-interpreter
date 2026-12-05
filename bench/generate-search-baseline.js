@@ -43,8 +43,11 @@ for (const base of bases) {
         inferred: progress.inferred,
         probed:   progress.probed,
         target:   progress.found,
-        expr:     progress.expr,
-        size:     progress.expr.size,
+        solution: {
+          expr:  progress.expr,
+          size:  progress.expr.size,
+          steps: progress.expr.infer().steps,
+        }
       });
     }
     if (!progress.found)
