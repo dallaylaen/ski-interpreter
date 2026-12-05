@@ -152,6 +152,7 @@ program
   .option('--max-depth <number>', 'Limit search depth', toInt('--max-depth'))
   .option('--max-tries <number>', 'Limit total terms probed', toInt('--max-tries'))
   .option('--heap', 'Use experimental search engine', () => { search = SKI.extras.search2 })
+  .option('--weights <json>', 'Provide custom term ordering weights as JSON', JSON.parse)
   .action(async (terms, options) => {
     if (!options.target.length && terms.length)
       terms[0] = await readExpression(terms[0]);
@@ -903,6 +904,7 @@ function searchExpression (termStrs, targetSrcs, options) {
       depth:            options.maxDepth,
       maxArgs:          runOptions.maxArgs,
       progressInterval: 10,
+      weights:          options.weights,
     },
     (e, p) => {
       if (!p.expr)
