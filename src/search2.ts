@@ -15,17 +15,16 @@ const WEIGHTS = {
   /** metaweights: how t oapply penalty - linear or proportionally? */
   weightLinear:    0.1,
   weightExp:       0.1,
+  /** queue / preQueue score ratio */
+  preQueue:        2,
   /** properties of the term itself */
   normal:          -10,
   proper:          -2,
   duplicate:       5,
   discard:         0,
   arity:           0.1,
-  size:            2,
   canonicalSize:   0.3,
   steps:           0.01,
-  /** queue / preQueue score ratio */
-  preQueue:        2,
   /** guessing application score from applicands */
   // please look at the formula for penalty in  getWeight() below
   appReducible:    1,
@@ -199,8 +198,8 @@ function combine (fun: QueueEntry, arg: QueueEntry, weights: Record<WeightKey, n
   const penalty
     = (expr.step().changed ? weights.appReducible : 0)
     + (fun.props.duplicate && arg.props.duplicate ? weights.appDupDup : 0)
-    + weights.appFunDensity * fun.score / fun.expr.size
-    + weights.appArgDensity * arg.score / arg.expr.size
+    + weights.appFunDensity * Math.log(fun.score / fun.expr.size)
+    + weights.appArgDensity * Math.log(arg.score / arg.expr.size)
     + (fun.props.proper ? weights.appFunProper : 0)
     + (arg.props.proper ? weights.appArgProper : 0)
     + weights.appFunSteps * fun.props.steps!
