@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.1] 2026-12-06
+
+### BREAKING CHANGES
+
+* required node version >= 22
+
+### Added
+
+* parse options (and parser's as well) now have `preset?: minimal|stable|full`. Any feature options such as `numbers` or `lambdas` will be added on top of the that preset.
+* `ski.js` now has `--color` option for colorized output
+* `ski.js` now has `--weight '{JSON}'` option to control ordering of found terms.
+*  `SKI.extras.search`: `SearchOptions` now includes `weights`: `Record<string, number>` to manipulate term ordering; add  `resetWeights`: `boolean` to reset said weights to 0's. Currently recognized weights are `proper` (favore proper terms), `duplicate` (delays duplicating terms), and `normal` (delays non-normal terms).
+
+### Changed
+
+* Quest class now has a single `engine` and juggles `preset`s to keep the quest author relaxed and the quest user entertained.
+* Build procedure enforces valid tsdoc (was only applied via github actions)
+* `SKI.extras.search`: `SearchProgress`.`cache` has no definite type anymore and is implementation dependent; added `inferred` counter:  `probed` <= `inferred` <= `total`
+
+### Fixed
+* removed leftover `console.log` in code and tests
+
 ## [3.1.0] - 2026-11-15
 
 ### Added
