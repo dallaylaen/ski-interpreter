@@ -12,6 +12,7 @@
   "type": "commonjs",
   "main": "lib/ski-interpreter.cjs.js",
   "module": "lib/ski-interpreter.mjs",
+  "types": "lib/types/index.d.ts",
   "exports": {
     "types": "./lib/types/index.d.ts",
     "types/*": "./lib/types/*.d.ts",
