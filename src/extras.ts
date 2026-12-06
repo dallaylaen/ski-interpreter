@@ -261,6 +261,7 @@ function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCal
   const store = (term: Expr, gen: number, offset: number = 0) => {
     if (offset < 0)
       return;
+    offset = Math.floor(offset);
     if (!cache[gen + offset])
       cache[gen + offset] = [];
     cache[gen + offset].push(term);
