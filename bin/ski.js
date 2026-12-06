@@ -149,6 +149,7 @@ program
   (val, prev) => { prev.push(val); return prev; }, [])
   .option('--max-depth <number>', 'Limit search depth', toInt('--max-depth'))
   .option('--max-tries <number>', 'Limit total terms probed', toInt('--max-tries'))
+  .option('--weights <json>', 'Provide custom weights for ordering terms in JSON', JSON.parse)
   .action(async (terms, options) => {
     if (!options.target.length && terms.length)
       terms[0] = await readExpression(terms[0]);
@@ -900,6 +901,7 @@ function searchExpression (termStrs, targetSrcs, options) {
       depth:            options.maxDepth,
       maxArgs:          runOptions.maxArgs,
       progressInterval: 10,
+      weights:          options.weights ?? {},
     },
     (e, p) => {
       if (!p.expr)
