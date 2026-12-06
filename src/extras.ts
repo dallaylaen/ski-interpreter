@@ -197,8 +197,12 @@ function deepFormat (obj: any, options : FormatOptions = {}): any {
   return out;
 }
 
+const WEIGHTS: Record<string, number> = {
+  normal:    3,
+  proper:    1,
+  duplicate: 1,
+}
 /**
- * @experimental
  * @template T - The 'evidence' type showing why a term is of interest.
  * Can be `true` if we only care about the term(s) themseves, of just want one term.
  *
@@ -225,6 +229,11 @@ function deepFormat (obj: any, options : FormatOptions = {}): any {
  *   - the number of tries since the last yield exceeds `progressInterval`.
  * Such approach allows implementing progress bars
  * and prevents the search from blocking for too long.
+ *
+ * options.weights is measured in generations may include:
+ *     - normal    - delay terms that didn't reach a normal form (default: 3)
+ *     - proper    - delay terms that aren't proper combinators
+ *     - duplicate - delay terms that duplicate arguments
  */
 function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCallback<T>): Generator<SearchProgress<T>> {
   const {
@@ -232,6 +241,11 @@ function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCal
     infer = true,
     progressInterval = 1000,
   } = options;
+  const defaultWeights = options.resetWeights
+    ? Object.fromEntries(Object.keys(WEIGHTS).map(k => [k, 0]))
+    : WEIGHTS;
+  const weights = { ...defaultWeights, ...options.weights };
+
   const hasSeen = infer && !options.noskip;
 
   const dummyProps: TermInfo = { steps: 0, normal: false, proper: false };
@@ -316,9 +330,12 @@ function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCal
             continue;
 
           // if the term is not reducible, it is more likely to be a dead end, so we push it further away
-          const finalOffset = res.offset ?? (infer && props
-            ? ((props.expr ? 0 : 3) + (props.duplicate ? 1 : 0) + (props.proper ? 0 : 1))
-            : 0);
+          const inferOffset = infer && props
+            ? (props.expr ? 0 : weights.normal)
+              + (props.duplicate ? weights.duplicate : 0)
+              + (props.proper ? 0 : weights.proper)
+            : 0;
+          const finalOffset = (res.offset ?? 0) + Math.max(inferOffset, 0);
           store(term, gen, finalOffset);
         }
       }
