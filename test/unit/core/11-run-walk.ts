@@ -4,7 +4,7 @@
 
 import { expect } from 'chai';
 import { SKI } from '../../../src';
-import { RunOptions } from '../../../src/expr';
+import { EvalOptions } from '../../../src/expr';
 const { deepFormat } = SKI.extras;
 
 const ski = new SKI();
@@ -20,7 +20,7 @@ describe('Expr.run() vs Expr.walk()', () => {
   runAndWalk('BBB a b c d', { steps: 111 }); // continue an older calculation
 });
 
-function runAndWalk (input: string, options: RunOptions = {}): void {
+function runAndWalk (input: string, options: EvalOptions = {}): void {
   describe('holds for ' + input + ' at ' + JSON.stringify(options), () => {
     const expr = ski.parse(input);
     const end = expr.run(options);
