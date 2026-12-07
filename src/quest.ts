@@ -1,5 +1,5 @@
 import { Parser } from './parser';
-import { Expr, FreeVar, Alias, Named, control, TermInfo, App, InferOptions } from './expr';
+import { Expr, FreeVar, Alias, Named, control, TermInfo, App, EvalOptions } from './expr';
 
 export type CaseResult = {
   pass: boolean,
@@ -668,13 +668,13 @@ function checkHtml (str: string): string | null {
   return null; // No issues found
 }
 
-function canonize (term: Expr, options: InferOptions = {}): Expr {
+function canonize (term: Expr, options: EvalOptions = {}): Expr {
   return term.traverse({}, e => {
     return e.infer(options).expr;
   }) ?? term;
 }
 
-function diff (a: Expr, b: Expr, opt?: InferOptions): string | null {
+function diff (a: Expr, b: Expr, opt?: EvalOptions): string | null {
   if (opt) {
     a = canonize(a, opt) ?? a;
     b = canonize(b, opt) ?? b;

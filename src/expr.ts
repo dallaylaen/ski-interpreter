@@ -26,10 +26,29 @@ export const control = {
   stop:    prepareWrapper('stop'),
 };
 
-export type InferOptions = {
+export type EvalOptions = {
+  /** max number of reduction steps */
   max?: number,
+  /** inference only. How many arguments should be probed before giving up. */
   maxArgs?: number,
+  /** Limit the size of intermediate terms, to prevent runaway. Default = 1 million */
   maxSize?: number,
+  /** Throw an exception if the final form wasn't reached. */
+  throw?: boolean,
+  /** steps already taken, e.g. in a continued calculation.
+   * Will be added to the number of returned steps */
+  steps?: number,
+};
+
+export type EvalResult = {
+  /** the computed expression */
+  expr: Expr,
+  /** how many steps the computation took (+ `EvalOptions.steps` baseline if given) */
+  steps: number,
+  /** whether the computed expression differs from the initial one */
+  changed: boolean,
+  /** whether the computation reached the final form. absent in step, use !changed instead */
+  final?: boolean,
 };
 
 export type TermInfo = {
@@ -45,9 +64,6 @@ export type TermInfo = {
 }
 
 export type Invocation = Expr | ((arg: Expr) => Invocation);
-export type Step = { expr: Expr, steps: number, changed: boolean };
-export type Run = { expr: Expr, steps: number, final: boolean };
-export type RunOptions = { max?: number, steps?: number, throw?: boolean, maxSize?: number };
 
 export type FormatOptions = {
   terse?:       boolean,
@@ -356,7 +372,7 @@ export abstract class Expr {
    * @param {{max?: number, maxArgs?: number}} options
    * @return {TermInfo}
    */
-  infer (options : InferOptions = {}): TermInfo {
+  infer (options : EvalOptions = {}): TermInfo {
     // First gather the names which can collide with generated variables and forbid them.
     // TODO confusing naming, rewrite.
     const skipNames: Record<string, boolean> = {};
@@ -494,7 +510,7 @@ export abstract class Expr {
    *  iterate one step of a calculation.
    * @return {{expr: Expr, steps: number, changed: boolean}}
    */
-  step (): Step { return { expr: this, steps: 0, changed: false } }
+  step (): EvalResult { return { expr: this, steps: 0, changed: false } }
 
   /**
    * Iteratively apply {@link step} to the expression until it's irreducible,
@@ -507,9 +523,9 @@ export abstract class Expr {
    * @sealed
    * @param {{max?: number, steps?: number, throw?: boolean}|Expr} [opt]
    * @param {Expr} args
-   * @return {{expr: Expr, steps: number, final: boolean}}
+   * @return {{expr: Expr, steps: number, changed: boolean, final: boolean}}
    */
-  run (opt : RunOptions|Expr = {}, ...args: Expr[]): Run {
+  run (opt : EvalOptions|Expr = {}, ...args: Expr[]): EvalResult {
     if (opt instanceof Expr) {
       args.unshift(opt);
       opt = {};
@@ -519,6 +535,7 @@ export abstract class Expr {
     // make sure we make at least 1 step, to tell whether we've reached the normal form
     const max = Math.max(opt.max ?? DEFAULTS.max, 0) + steps;
     let final = false;
+    let changed = false;
     while (true) {
       const next = expr.step();
       if (!next.changed) {
@@ -529,12 +546,13 @@ export abstract class Expr {
         break;
       steps += next.steps;
       expr = next.expr;
+      changed = true;
       if (steps >= max)
         break;
     }
     if (opt.throw && !final)
       throw new Error('Failed to compute expression in ' + max + ' steps');
-    return { final, steps, expr };
+    return { expr, steps, changed, final };
   }
 
   /**
@@ -549,7 +567,7 @@ export abstract class Expr {
    * @param {{max?: number}} options
    * @return {IterableIterator<{final: boolean, expr: Expr, steps: number}>}
    */
-  * walk (options : RunOptions = {}): IterableIterator<Run> {
+  * walk (options : EvalOptions = {}): IterableIterator<EvalResult> {
     let steps = options.steps ?? 0;
     const max = Math.max(options.max ?? Infinity, 1) + steps;
     const maxSize = options.maxSize ?? DEFAULTS.maxSize;
@@ -557,6 +575,7 @@ export abstract class Expr {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     let expr:Expr = this;
     let final = false;
+    let changed = false;
 
     // guaranteed to yield at least once
     while (true) {
@@ -566,11 +585,12 @@ export abstract class Expr {
       const next = expr.step();
       if (!next.changed)
         final = true;
-      yield { expr, steps, final };
+      yield { expr, steps, final, changed };
       if (final || steps >= max || (next.expr.size ?? 1) > maxSize)
         break;
       steps += next.steps;
       expr = next.expr;
+      changed = true;
     }
   }
 
@@ -862,7 +882,7 @@ export class App extends Expr {
    * @return {{expr: Expr, steps: number}}
    */
 
-  step (): Step {
+  step (): EvalResult {
     // normal reduction order: first try root, then at most 1 step
     if (!this.final) {
       // try to apply rewriting rules, if applicable, at first
@@ -1372,7 +1392,7 @@ export class Alias extends Named {
   /**
    * @return {{expr: Expr, steps: number, changed: boolean}}
    */
-  step (): Step {
+  step (): EvalResult {
     // arity known = waiting for args to expand
     if ((this.arity ?? 0) > 0)
       return { expr: this, steps: 0, changed: false };

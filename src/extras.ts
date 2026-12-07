@@ -2,7 +2,7 @@
 
 import {
   Expr, Named, FormatOptions, TermInfo, toposort,
-  App, Alias, FreeVar, Lambda, control, InferOptions, Atomic, args2lambda,
+  App, Alias, FreeVar, Lambda, control, EvalOptions, Atomic, args2lambda,
 } from './expr';
 import { builtin } from './parser';
 import { Case, Quest } from './quest';
@@ -401,7 +401,7 @@ function * toLambda (expr: Expr, options: { max?: number, maxArgs?: number } = {
  * @param {{max?: number}} [options]
  * @return {IterableIterator<{final: boolean, expr: Expr, steps: number}>}
  */
-function * toSKI (expr: Expr, options: InferOptions & { identity?: boolean } = {}) {
+function * toSKI (expr: Expr, options: EvalOptions & { identity?: boolean } = {}) {
   // options are ignored completely, TODO remove
   // get rid of non-lambdas
   let cur: Expr | null = naiveCanonize(expr, options);
@@ -474,7 +474,7 @@ function hasUpperHalf<T> (gen: number, list: T[][]): boolean {
   return false;
 }
 
-function naiveCanonize (expr: Expr, options: InferOptions): Expr {
+function naiveCanonize (expr: Expr, options: EvalOptions): Expr {
   return expr.traverse(e => {
     if (e instanceof App || e instanceof Lambda || e instanceof FreeVar)
       return null;
