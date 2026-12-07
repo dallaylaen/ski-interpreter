@@ -97,11 +97,11 @@ addNative(
   }
 );
 
-export type Preset = 'minimal' | 'stable' | 'full';
+export type ParsePreset = 'minimal' | 'stable' | 'full';
 
 export type ParseOptions = {
   // allowed constructs
-  preset?: Preset,
+  preset?: ParsePreset,
   numbers?: boolean,
   lambdas?: boolean,
   atomic?: boolean,
@@ -117,7 +117,7 @@ export type ParseOptions = {
   env?: { [key: string]: Expr },
 };
 
-export const PRESETS: Record<Preset, ParseOptions> = {
+export const PRESETS: Record<ParsePreset, ParseOptions> = {
   minimal: {
     numbers:      false,
     lambdas:      false,
@@ -686,7 +686,7 @@ function maybeAlias (name: string, impl: Expr): Named {
   return new Alias(name, impl, { canonize: true });
 }
 
-function sanitizeOptions (options: ParseOptions = {}, defaultPreset?: Preset): ParseOptions {
+function sanitizeOptions (options: ParseOptions = {}, defaultPreset?: ParsePreset): ParseOptions {
   const { preset = defaultPreset } = options;
   if (preset && !PRESETS[preset])
     throw new Error(`Unknown preset '${preset}'`);
