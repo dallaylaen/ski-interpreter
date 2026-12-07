@@ -6,6 +6,49 @@ import { Parser, builtin } from './parser';
 import * as quest from './quest';
 import { extras } from './extras';
 
+export type {
+  SearchOptions,
+  SearchCallback,
+  SearchCallbackResult,
+  SearchProgress,
+  EquivResult,
+} from './extras';
+
+export type {
+  TermInfo,
+  EvalOptions,
+  EvalResult,
+  TraverseOptions,
+  TraverseCallback,
+} from './expr';
+
+export type {
+  ParsePreset,
+  ParseOptions,
+  EngineOptions,
+} from './parser';
+
+export type {
+  Quest,
+  QuestResult,
+  QuestCase,
+  QuestCaseResult,
+  QuestInputSpec,
+  QuestSpec,
+} from './quest';
+
+export type {
+  Expr,
+  App,
+  FreeVar,
+  Lambda,
+  Named,
+  Alias,
+  Church,
+  Atomic,
+  Primitive,
+} from './expr';
+
 export class SKI extends Parser {
   static builtin = builtin;
   static control = control;
