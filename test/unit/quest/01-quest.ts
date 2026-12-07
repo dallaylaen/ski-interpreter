@@ -1,10 +1,10 @@
 import { expect } from 'chai';
 import { SKI } from '../../../src/';
-import { Quest, Chapter, CaseResult, TestCase } from '../../../src/quest';
+import { Quest, Chapter, QuestCaseResult, QuestCase } from '../../../src/quest';
 import { Expr } from '../../../src/expr';
 
 describe('Quest', () => {
-  const reduct = (item: CaseResult) => item.start + ' -> ' + item.found + ' vs ' + item.expected;
+  const reduct = (item: QuestCaseResult) => item.start + ' -> ' + item.found + ' vs ' + item.expected;
 
   it('can validate I', () => {
     const quest = new Quest({
@@ -83,8 +83,8 @@ describe('Quest', () => {
   });
 
   it('rejects bad specs', () => {
-    expect(() => new Quest({ input: 'foo', cases: [['f->f']] as unknown as TestCase[] })).to.throw(/exactly 2/);
-    expect(() => new Quest({ input: 'foo', cases: [['f', 'I', 'I']] as unknown as TestCase[] })).to.throw(/exactly 2/);
+    expect(() => new Quest({ input: 'foo', cases: [['f->f']] as unknown as QuestCase[] })).to.throw(/exactly 2/);
+    expect(() => new Quest({ input: 'foo', cases: [['f', 'I', 'I']] as unknown as QuestCase[] })).to.throw(/exactly 2/);
   });
 
   it('handles global unlockable engine', () => {

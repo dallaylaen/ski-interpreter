@@ -1,7 +1,7 @@
 import { Parser } from './parser';
 import { Expr, FreeVar, Alias, Named, control, TermInfo, App, EvalOptions } from './expr';
 
-export type CaseResult = {
+export type QuestCaseResult = {
   pass: boolean,
   reason?: string,
   steps: number,
@@ -13,7 +13,7 @@ export type CaseResult = {
   case: Case
 };
 
-export type Capability = {
+export type QuestCapability = {
   linear?: boolean,
   affine?: boolean,
   normal?: boolean,
@@ -23,12 +23,12 @@ export type Capability = {
   arity?: number,
 };
 
-export type TestCase =
+export type QuestCase =
   [string, string]
   | [{max?: number}, string, string]
-  | [{caps: Capability, max?: number}, string];
+  | [{caps: QuestCapability, max?: number}, string];
 
-export type InputSpec = {
+export type QuestInputSpec = {
   name: string,
   fancy?: string,
   allow?: string,
@@ -40,7 +40,7 @@ export type SolEntry = { input: string[], result: QuestResult };
 
 export type QuestResult = {
   pass: boolean,
-  details: CaseResult[],
+  details: QuestCaseResult[],
   expr?: Expr,
   input: Expr[]|string[],
   exception?: Error,
@@ -49,8 +49,8 @@ export type QuestResult = {
 };
 
 export type QuestSpec = {
-  input: string | InputSpec | (string | InputSpec)[],
-  cases: TestCase[],
+  input: string | QuestInputSpec | (string | QuestInputSpec)[],
+  cases: QuestCase[],
 
   // the rest is optional
 
@@ -68,12 +68,12 @@ export type QuestSpec = {
 
 export type SelfCheck = { accepted?: string[][], rejected?: string[][] };
 
-export type AddCaseOptions = {
+export type QuestCaseOptions = {
   engine?: Parser,
   env?: { [key: string]: Expr },
   max?: number,
   note?: string,
-  caps?: Capability,
+  caps?: QuestCapability,
   canonize?: {
     max?: number,
     maxSize?: number,
@@ -105,7 +105,7 @@ export type QuestVerifyOptions = {
  * quest.check('I');     // fail! I not in the allowed list.
  */
 export class Quest {
-  input: (InputSpec & {placeholder: FreeVar})[];
+  input: (QuestInputSpec & {placeholder: FreeVar})[];
   cases: Case[];
 
   engine: Parser;
@@ -195,13 +195,13 @@ export class Quest {
       : env.map( s => '+' + s).join(' ');
   }
 
-  addInput (term: string | InputSpec): void {
+  addInput (term: string | QuestInputSpec): void {
     if (typeof term !== 'object')
       term = { name: term };
     if (typeof term.name !== 'string')
       throw new Error("quest 'input' field must be a string or a {name: string, ...} object");
 
-    const full = term as InputSpec & { placeholder: FreeVar };
+    const full = term as QuestInputSpec & { placeholder: FreeVar };
     full.placeholder = new FreeVar(term.name);
     // TODO more checks
     this.input.push(full);
@@ -213,8 +213,8 @@ export class Quest {
    * @param {string} terms
    * @return {Quest}
    */
-  add (opt: AddCaseOptions | string, ...terms: string[]) {
-    let o: AddCaseOptions;
+  add (opt: QuestCaseOptions | string, ...terms: string[]) {
+    let o: QuestCaseOptions;
     if (typeof opt === 'string') {
       terms.unshift(opt);
       o = {};
@@ -279,7 +279,7 @@ export class Quest {
   check (...input: string[]): QuestResult {
     try {
       const { prepared, weight } = this.prepare(...input);
-      const details = this.cases.map( c => c.check(...prepared) ) as unknown as CaseResult[];
+      const details = this.cases.map( c => c.check(...prepared) ) as unknown as QuestCaseResult[];
       const pass = details.reduce((acc, val) => acc && val.pass, true);
       const steps = details.reduce((acc, val) => acc + val.steps, 0);
       return {
@@ -362,7 +362,7 @@ export class Quest {
 
   /**
      *
-     * @return {TestCase[]}
+     * @return {QuestCase[]}
      */
   show ():Case[] {
     return [...this.cases];
@@ -384,7 +384,7 @@ export abstract class Case {
   env: { [key: string]: Expr };
   input: FreeVar[];
   engine: Parser;
-  constructor (input: FreeVar[], options: AddCaseOptions) {
+  constructor (input: FreeVar[], options: QuestCaseOptions) {
     this.max = options.max ?? 1000;
     this.note = options.note!;
     this.env = { ...(options.env ?? {}) }; // note: env already contains input placeholders
@@ -399,10 +399,10 @@ export abstract class Case {
 
   /**
    * @param input
-   * @return {CaseResult}
+   * @return {QuestCaseResult}
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  abstract check ( ...input: Expr[] ): CaseResult;
+  abstract check ( ...input: Expr[] ): QuestCaseResult;
 }
 
 export class ExprCase extends Case {
@@ -425,7 +425,7 @@ export class ExprCase extends Case {
    * }} options
    * @param {[e1: string, e2: string]} terms
    */
-  constructor (input: FreeVar[], options: AddCaseOptions, terms: string[]) {
+  constructor (input: FreeVar[], options: QuestCaseOptions, terms: string[]) {
     if (terms.length !== 2)
       throw new Error('Case accepts exactly 2 strings');
 
@@ -435,7 +435,7 @@ export class ExprCase extends Case {
     [this.e1, this.e2] = terms.map( (s: string) => this.parse(s) );
   }
 
-  check (...input: Expr[]): CaseResult {
+  check (...input: Expr[]): QuestCaseResult {
     const e1 = this.e1.apply(input);
     const r1 = e1.run({ max: this.max });
     const e2 = this.e2.apply(input);
@@ -474,10 +474,10 @@ const knownCaps: { [key: string]: boolean } = {
 
 export class PropertyCase extends Case {
   expr: Subst;
-  caps: Capability;
+  caps: QuestCapability;
   isAffine?: boolean;
   // test that an expression uses all of its inputs exactly once
-  constructor (input: FreeVar[], options: AddCaseOptions, terms: string[]) {
+  constructor (input: FreeVar[], options: QuestCaseOptions, terms: string[]) {
     super(input, options);
     if (terms.length > 1)
       throw new Error('PropertyCase accepts exactly 1 string');
@@ -503,7 +503,7 @@ export class PropertyCase extends Case {
     }
   }
 
-  check (...input: Expr[]): CaseResult {
+  check (...input: Expr[]): QuestCaseResult {
     const start = this.expr.apply(input);
     const r = start.run({ max: this.max });
     const guess = r.expr.infer({ max: this.max });
