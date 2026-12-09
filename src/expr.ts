@@ -1,6 +1,6 @@
 'use strict';
 
-import { unwrap, prepareWrapper, TraverseValue } from './internal';
+import { unwrap, prepareWrapper, TraverseValue } from './internal.ts';
 
 const DEFAULTS = {
   max:     1000,

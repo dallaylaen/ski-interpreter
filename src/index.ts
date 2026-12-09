@@ -1,10 +1,10 @@
 import {
   classes, control, FreeVar, Church,
-} from './expr';
-import { Parser, builtin } from './parser';
+} from './expr.ts';
+import { Parser, builtin } from './parser.ts';
 
-import * as quest from './quest';
-import { extras } from './extras';
+import * as quest from './quest.ts';
+import { extras } from './extras.ts';
 
 export type {
   SearchOptions,
@@ -12,7 +12,7 @@ export type {
   SearchCallbackResult,
   SearchProgress,
   EquivResult,
-} from './extras';
+} from './extras.ts';
 
 export type {
   TermInfo,
@@ -20,13 +20,13 @@ export type {
   EvalResult,
   TraverseOptions,
   TraverseCallback,
-} from './expr';
+} from './expr.ts';
 
 export type {
   ParsePreset,
   ParseOptions,
   EngineOptions,
-} from './parser';
+} from './parser.ts';
 
 export type {
   Quest,
@@ -35,7 +35,7 @@ export type {
   QuestCaseResult,
   QuestInputSpec,
   QuestSpec,
-} from './quest';
+} from './quest.ts';
 
 export type {
   Expr,
@@ -47,7 +47,7 @@ export type {
   Church,
   Atomic,
   Primitive,
-} from './expr';
+} from './expr.ts';
 
 export class SKI extends Parser {
   static builtin = builtin;

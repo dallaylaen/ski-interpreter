@@ -3,9 +3,9 @@
 import {
   Expr, Named, FormatOptions, TermInfo, toposort,
   App, Alias, FreeVar, Lambda, control, EvalOptions, Atomic, args2lambda,
-} from './expr';
-import { builtin } from './parser';
-import { Case, Quest } from './quest';
+} from './expr.ts';
+import { builtin } from './parser.ts';
+import { Case, Quest } from './quest.ts';
 
 /**
  *   Extra utilities that do not belong in the core.

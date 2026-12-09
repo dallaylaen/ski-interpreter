@@ -3,11 +3,11 @@
  */
 'use strict';
 
-import { Tokenizer, restrict } from './internal';
+import { Tokenizer, restrict } from './internal.ts';
 import {
   Expr, FreeVar, Lambda, Church, Alias, Primitive, Named, Invocation, RefinedFormatOptions, toposort,
   Atomic,
-} from './expr';
+} from './expr.ts';
 
 class Empty extends Expr {
   apply (...args: Expr[]):Expr {

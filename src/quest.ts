@@ -1,5 +1,5 @@
-import { Parser } from './parser';
-import { Expr, FreeVar, Alias, Named, control, TermInfo, App, EvalOptions } from './expr';
+import { Parser } from './parser.ts';
+import { Expr, FreeVar, Alias, Named, control, TermInfo, App, EvalOptions } from './expr.ts';
 
 export type QuestCaseResult = {
   pass: boolean,
