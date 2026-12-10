@@ -116,7 +116,7 @@ const formatSchema: Record<string, (arg0: unknown) => string | undefined> = {
  *   Converts an unknown object into a FormatOptions, or returns an error if it is not valid.
  *   A null/undefined counts as an empty options object (and is thus valid).
  */
-function checkFormatOptions (raw: unknown): { value: FormatOptions } | { error: Record<string, string> } {
+export function checkFormatOptions (raw: unknown): { value: FormatOptions } | { error: Record<string, string> } {
   if (raw === null || raw === undefined)
     return { value: {} };
 
@@ -149,7 +149,7 @@ function checkFormatOptions (raw: unknown): { value: FormatOptions } | { error: 
  * @param e2
  * @param options
  */
-function equiv (e1: Expr, e2: Expr, options = {}): EquivResult {
+export function equiv (e1: Expr, e2: Expr, options = {}): EquivResult {
   let steps = 0;
   const [n1, n2] = [e1, e2].map( x => x.traverse(e => {
     const props = e.infer(options);
@@ -176,7 +176,7 @@ function equiv (e1: Expr, e2: Expr, options = {}): EquivResult {
  */
 // yes allow any in this function, it's pattern matched into correct classes during traverse
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function deepFormat (obj: any, options : FormatOptions = {}): any {
+export function deepFormat (obj: any, options : FormatOptions = {}): any {
   if (obj instanceof Expr)
     return obj.format(options);
   // TODO for quests, use toJSON when it's ready
@@ -235,7 +235,7 @@ const WEIGHTS: Record<string, number> = {
  *     - proper    - delay terms that aren't proper combinators
  *     - duplicate - delay terms that duplicate arguments
  */
-function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCallback<T>): Generator<SearchProgress<T>> {
+export function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCallback<T>): Generator<SearchProgress<T>> {
   const {
     depth = Infinity,
     infer = true,
@@ -367,7 +367,7 @@ function * search<T> (seed: Expr[], options: SearchOptions, predicate: SearchCal
  * }} options
  * @return {IterableIterator<{expr: Expr, steps?: number, comment?: string}>}
  */
-function * toLambda (expr: Expr, options: { max?: number, maxArgs?: number } = {}) {
+export function * toLambda (expr: Expr, options: { max?: number, maxArgs?: number } = {}) {
   let cur: Expr | null = naiveCanonize(expr, options);
   const seen = new Set(); // prune irreducible
   let steps = 0;
@@ -401,7 +401,7 @@ function * toLambda (expr: Expr, options: { max?: number, maxArgs?: number } = {
  * @param {{max?: number}} [options]
  * @return {IterableIterator<{final: boolean, expr: Expr, steps: number}>}
  */
-function * toSKI (expr: Expr, options: EvalOptions & { identity?: boolean } = {}) {
+export function * toSKI (expr: Expr, options: EvalOptions & { identity?: boolean } = {}) {
   // options are ignored completely, TODO remove
   // get rid of non-lambdas
   let cur: Expr | null = naiveCanonize(expr, options);
