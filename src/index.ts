@@ -7,14 +7,6 @@ import * as quest from './quest.ts';
 import { extras } from './extras.ts';
 
 export type {
-  SearchOptions,
-  SearchCallback,
-  SearchCallbackResult,
-  SearchProgress,
-  EquivResult,
-} from './extras.ts';
-
-export type {
   TermInfo,
   EvalOptions,
   EvalResult,
@@ -29,15 +21,6 @@ export type {
 } from './parser.ts';
 
 export type {
-  Quest,
-  QuestResult,
-  QuestCase,
-  QuestCaseResult,
-  QuestInputSpec,
-  QuestSpec,
-} from './quest.ts';
-
-export type {
   Expr,
   App,
   FreeVar,
@@ -49,6 +32,9 @@ export type {
   Primitive,
 } from './expr.ts';
 
+export { control, builtin };
+
+// all-in-one gateway object that is also a parser constructor.
 export class SKI extends Parser {
   static builtin = builtin;
   static control = control;

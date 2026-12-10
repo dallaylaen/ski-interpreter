@@ -19,6 +19,16 @@
       "types/*": "./lib/types/*.d.ts",
       "import": "./lib/esm/index.js",
       "require": "./lib/cjs/index.js"
+    },
+    "./quest": {
+      "types": "./lib/types/public/quest.d.ts",
+      "require": "./lib/cjs/public/quest.js",
+      "import": "./lib/esm/public/quest.js"
+    },
+    "./extras": {
+      "types": "./lib/types/public/extras.d.ts",
+      "require": "./lib/cjs/public/extras.js",
+      "import": "./lib/esm/public/extras.js"
     }
   },
   "bin": {
