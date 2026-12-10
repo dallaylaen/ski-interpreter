@@ -5,7 +5,7 @@ const fsSync = require('node:fs');
 const { styleText } = require('node:util');
 const { Command } = require('commander');
 
-const { SKI } = require('../lib/ski-interpreter.cjs');
+const { SKI } = require('../lib/cjs/index.js');
 const { Quest, Chapter } = SKI.quest;
 const { version } = require('../package.json');
 

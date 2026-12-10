@@ -10,33 +10,33 @@
     "interpreter"
   ],
   "type": "commonjs",
-  "main": "lib/ski-interpreter.cjs.js",
-  "module": "lib/ski-interpreter.mjs",
+  "main": "lib/cjs/index.js",
+  "module": "lib/esm/index.js",
   "types": "lib/types/index.d.ts",
   "exports": {
-    "types": "./lib/types/index.d.ts",
-    "types/*": "./lib/types/*.d.ts",
-    "import": "./lib/ski-interpreter.mjs",
-    "require": "./lib/ski-interpreter.cjs.js"
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "types/*": "./lib/types/*.d.ts",
+      "import": "./lib/esm/index.js",
+      "require": "./lib/cjs/index.js"
+    }
   },
   "bin": {
     "ski": "bin/ski.js"
   },
   "scripts": {
-    "clean": "rm -rf lib docs/build",
+    "clean": "rm -rf lib docs/build docs/man",
     "lint": "npx eslint --ext .js,.ts src test bin",
-    "tsc": "npx tsc",
-    "test": "npm run tsc; npx nyc mocha --recursive test/unit",
-    "test:unit": "npx nyc mocha --recursive test/unit",
+    "test": "npx nyc mocha --recursive test/unit",
     "test:int": "npx mocha --recursive test/integration",
     "tsdoc": "npx typedoc --treatWarningsAsErrors --out docs/man --gitRevision \"$(git log -1 --format='%H' -- src/)\" src/*.ts",
     "bundle:web": "npx esbuild --bundle --minify --sourcemap --format=iife ./src/index.ts --outfile=docs/build/js/ski-interpreter.min.js",
-    "bundle:cjs": "npx esbuild --bundle --sourcemap --format=cjs ./src/index.ts --outfile=lib/ski-interpreter.cjs.js",
-    "bundle:esm": "npx esbuild --bundle --sourcemap --format=esm ./src/index.ts --outfile=lib/ski-interpreter.mjs",
+    "bundle:cjs": "npx tsc -p tsconfig.json",
+    "bundle:esm": "npx tsc -p tsconfig.esm.json && echo '{\"type\":\"module\"}' >lib/esm/package.json",
     "bundle:site": "npx esbuild --bundle --minify --sourcemap ./site-src/index.js --outfile=docs/build/js/util.min.js",
     "bundle:quest": "npx esbuild --bundle --minify --sourcemap --format=iife ./site-src/index-quest.js --outfile=docs/build/js/ski-quest.min.js",
     "bundle": "npm run bundle:cjs && npm run bundle:esm && npm run bundle:web && npm run bundle:site && npm run bundle:quest",
-    "check": "npm run lint && npm run tsc && npm run test:unit",
+    "check": "npm run lint && npm run test",
     "build": "npm run clean && npm run check && npm run bundle && npm run tsdoc && npm run test:int",
     "prepack": "npm run build"
   },
@@ -63,6 +63,7 @@
   "engines": {
     "node": ">=22"
   },
+  "sideEffects": false,
   "devDependencies": {
     "@types/chai": "^5.2.3",
     "@types/mocha": "^10.0.10",
