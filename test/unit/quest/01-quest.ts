@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { SKI } from '../../../src/';
-import { Quest, Chapter, QuestCaseResult, QuestCase } from '../../../src/quest';
+import { Quest, QuestChapter, QuestCaseResult, QuestCaseSpec } from '../../../src/quest';
 import { Expr } from '../../../src/expr';
 
 describe('Quest', () => {
@@ -83,8 +83,8 @@ describe('Quest', () => {
   });
 
   it('rejects bad specs', () => {
-    expect(() => new Quest({ input: 'foo', cases: [['f->f']] as unknown as QuestCase[] })).to.throw(/exactly 2/);
-    expect(() => new Quest({ input: 'foo', cases: [['f', 'I', 'I']] as unknown as QuestCase[] })).to.throw(/exactly 2/);
+    expect(() => new Quest({ input: 'foo', cases: [['f->f']] as unknown as QuestCaseSpec[] })).to.throw(/exactly 2/);
+    expect(() => new Quest({ input: 'foo', cases: [['f', 'I', 'I']] as unknown as QuestCaseSpec[] })).to.throw(/exactly 2/);
   });
 
   it('handles global unlockable engine', () => {
@@ -349,7 +349,7 @@ describe('Quest', () => {
   });
 
   it('can self-check but in groups', () => {
-    const chapter = new Chapter({
+    const chapter = new QuestChapter({
       id:      'group1',
       intro:   'This is a <b>group',
       content: [

@@ -5,7 +5,7 @@ import {
   App, Alias, FreeVar, Lambda, control, EvalOptions, Atomic, args2lambda,
 } from './expr.ts';
 import { builtin } from './parser.ts';
-import { Case, Quest } from './quest.ts';
+import { QuestCase, Quest } from './quest.ts';
 
 /**
  *   Extra utilities that do not belong in the core.
@@ -182,7 +182,7 @@ function deepFormat (obj: any, options : FormatOptions = {}): any {
   // TODO for quests, use toJSON when it's ready
   if (obj instanceof Quest)
     return 'Quest(' + obj.name + ')';
-  if (obj instanceof Case)
+  if (obj instanceof QuestCase)
     return 'Quest.Case';
   if (Array.isArray(obj))
     return obj.map(item => deepFormat(item, options));

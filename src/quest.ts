@@ -10,7 +10,7 @@ export type QuestCaseResult = {
   expected?: Expr,
   note?: string,
   args: Expr[],
-  case: Case
+  case: QuestCase
 };
 
 export type QuestCapability = {
@@ -23,7 +23,7 @@ export type QuestCapability = {
   arity?: number,
 };
 
-export type QuestCase =
+export type QuestCaseSpec =
   [string, string]
   | [{max?: number}, string, string]
   | [{caps: QuestCapability, max?: number}, string];
@@ -50,7 +50,7 @@ export type QuestResult = {
 
 export type QuestSpec = {
   input: string | QuestInputSpec | (string | QuestInputSpec)[],
-  cases: QuestCase[],
+  cases: QuestCaseSpec[],
 
   // the rest is optional
 
@@ -106,7 +106,7 @@ export type QuestVerifyOptions = {
  */
 export class Quest {
   input: (QuestInputSpec & {placeholder: FreeVar})[];
-  cases: Case[];
+  cases: QuestCase[];
 
   engine: Parser;
   restrict: { allow?: string, numbers?: boolean, lambdas?: boolean };
@@ -362,14 +362,14 @@ export class Quest {
 
   /**
      *
-     * @return {QuestCase[]}
+     * @return {QuestCaseSpec[]}
      */
-  show ():Case[] {
+  show ():QuestCase[] {
     return [...this.cases];
   }
 }
 
-export abstract class Case {
+export abstract class QuestCase {
   /**
    * @param {FreeVar[]} input
    * @param {{
@@ -405,7 +405,7 @@ export abstract class Case {
   abstract check ( ...input: Expr[] ): QuestCaseResult;
 }
 
-export class ExprCase extends Case {
+export class ExprCase extends QuestCase {
   e1: Subst;
   e2: Subst;
   canonize?: {
@@ -472,7 +472,7 @@ const knownCaps: { [key: string]: boolean } = {
   arity:     true,
 }
 
-export class PropertyCase extends Case {
+export class PropertyCase extends QuestCase {
   expr: Subst;
   caps: QuestCapability;
   isAffine?: boolean;
@@ -584,7 +584,7 @@ export class Subst {
 }
 
 // corresponds to "chapter" in the quest page
-export class Chapter {
+export class QuestChapter {
   name?: string;
   intro?: string;
   id?: string|number;

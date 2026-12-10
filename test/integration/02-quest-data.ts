@@ -11,7 +11,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
 import { SKI } from '../../src/';
-import { Quest, Chapter } from '../../src/quest';
+import { Quest, QuestChapter } from '../../src/quest';
 import { isInstanceOf } from '../lib/assert';
 
 const dir          = path.join(__dirname, '../../docs/quest-data/');
@@ -58,10 +58,10 @@ describe('quest-data', () => {
 
 function verifyChapter (entry: Record<string, unknown> & { link?: string; id?: string }, n: number): void {
   describe('chapter ' + n + ' ' + (entry.link ?? 'empty'), () => {
-    let chapter: Chapter | undefined;
+    let chapter: QuestChapter | undefined;
     let err: unknown;
     try {
-      chapter = new Chapter(entry);
+      chapter = new QuestChapter(entry);
     } catch (e) {
       err = e;
     }
@@ -69,11 +69,11 @@ function verifyChapter (entry: Record<string, unknown> & { link?: string; id?: s
     it('is a quest group', () => {
       if (err)
         throw err;
-      isInstanceOf(chapter, Chapter);
+      isInstanceOf(chapter, QuestChapter);
       expect(Array.isArray(chapter!.content)).to.equal(true, 'Content is an array');
     });
 
-    if (!(chapter instanceof Chapter))
+    if (!(chapter instanceof QuestChapter))
       return;
 
     it('has unique chapter id', () => {
