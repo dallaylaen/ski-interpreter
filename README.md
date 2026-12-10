@@ -1,14 +1,14 @@
 # Simple Kombinator Interpreter
 
-> **A humane tooling for inhuman logic**
+> **Humane tooling for inhuman logic**
 
 This package contains a
 [combinatory logic](https://en.wikipedia.org/wiki/Combinatory_logic)
 and [lambda calculus](https://en.wikipedia.org/wiki/Lambda_calculus)
 parser and interpreter focused on traceability and inspectability.
 
-It is written in TypeScript and JavaScript
-and can be used in Node.js or in the browser.
+It is written in TypeScript
+and can be used in both Node.js and a browser.
 
 A [playground](https://dallaylaen.github.io/ski-interpreter/)
 and a [quest page](https://dallaylaen.github.io/ski-interpreter/quest.html)
@@ -27,13 +27,13 @@ containing interactive combinatory logic exercises of increasing difficulty are 
 # Syntax
 
 * Uppercase terms are always single characters and may be lumped together;
-* Lowercase alphanumeric terms may have multiple letters and must therefore be separated by spaces;
-* Whole non-negative numbers are interpreted as Church numerals, e.g. `5 x y` evaluates to `x(x(x(x(x y))))`. They must also be space-separated from other terms;
+* Lowercase identifiers containing letters, underscores, and digits (past the first position) must always be separated by spaces. They may still be touching an uppercase term or a parenthesis: `Sfoo(bar baz)`;
+* Whole non-negative numbers are interpreted as Church numerals, e.g. `5 x y` evaluates to `x(x(x(x(x y))))`. They must also be space-separated from other terms (*including* uppercase);
 * `x y z` is the same as `(x y) z` or `x(y)(z)` but **not** `x (y z)`;
 * Unknown terms are assumed to be free variables;
 * Lambda terms are written as `x->y->z->expr`, which is equivalent to
-`x->(y->(z->expr))` (aka right associative). Free variables in a lambda expression ~~stay in Vegas~~ are isolated from terms with the same name outside it;
-* X = y z defines a new term.
+`x->(y->(z->expr))` (aka right associative). Bound variables in a lambda expression ~~stay in Vegas~~ are isolated from terms with the same name outside it;
+* `X = y z` defines a new term.
 
 ## Starting combinators:
 
@@ -52,16 +52,13 @@ if they happen to come directly after it:
 
 The `term + 0` idiom may be used to convert
 numbers obtained via computation (e.g. factorials)
-back to human readable form.
+back to human-readable form.
 
 # Execution strategy
 
-Applications and native terms use leftmost-outermost strategy, i.e. the first term in the tree
-that has enough arguments is executed and the step ends there.
+The interpreter uses the **call-by-name** reduction strategy: the leftmost-outermost term _not_ inside a lambda abstraction that has enough arguments will be reduced first.
 
-Lambda terms are lazy, i.e. the body is not touched whatsoever
-until all the free variables are bound.
-This is consistent with combinator behavior under LO order.
+This approach makes the behavior of combinators consistent with their lambda equivalents.
 
 # Playground
 
@@ -74,7 +71,7 @@ This is consistent with combinator behavior under LO order.
 
 * [Quests](https://dallaylaen.github.io/ski-interpreter/quest.html)
 
-This page contains small combinatory logic exercises of increasing (hopefully) difficulty.
+This page contains small combinatory logic exercises of (hopefully) increasing difficulty.
 Each task requires the user to build a combinator with specific properties.
 New combinators are unlocked as the user progresses.
 
@@ -104,7 +101,7 @@ npm install @dallaylaen/ski-interpreter
   * `--verbose` - Show all evaluation steps
   * Example: `ski file script.ski`
 
-* **`infer <expression>`** - try to find equivalent lambda expression and display its properties if found.
+* **`infer <expression>`** - try to find an equivalent lambda expression and display its properties if found.
 
 * **`to-ski <expression>`** - rewrite the expression into `S`, `K`, and `I` combinators
   * `--identity` - use plain `I` instead of `SKK` for the identity combinator
@@ -114,18 +111,26 @@ npm install @dallaylaen/ski-interpreter
 * **`extract <expression> <known term> ...`** -
   Replace parts of the expression that are equivalent to the known terms with the respective terms. Known terms must be normalizable.
 
-* **`search <expression> <known term> ...`** -
-  Attempt to brute force an equivalent of the _expression_ using only the _known terms_.
+* **`compare <expr1> <expr2>` - check if two expressions are lambda-equivalent. This includes non-terminating terms (e.g. `SII(SII)` and `WI(WI)` are equivalent to ech other but not to `WWW`).
+
+* **`search -t 'e: e K == KI && e (KI) == K' ... S K ...`** -
+  Attempt to brute force an expression with the given properties. `==` assumes same inference, not composition, e.g. SK == KI under this grammar.
   Only normalizable terms are currently supported.
 
-* **`quest-lint <files...>`** - Validate quest definition files
+* **`quest-list`** - list available quests.
+
+* **`quest-show <quest-id>`** - display a single quest description and its inputs.
+
+* **`quest-attempt <quest-id> <solution ...>`** - attempt to solve a quest. Note that no term unlocking logic exists for CLI yet.
+
+* **`quest-lint <files...>`** - Validate quest definition files. See the [quest authoring](quest-authoring.md) manual for more.
   * `--solution <file>` - Load solutions from a JSON file for verification
   * Example: `ski quest-lint quest1.json quest2.json --solution solutions.json`
 
 If no subcommand is provided, help is displayed.
 
-Running `SKI_REPL=1 node -r @dallaylaen/ski-interpreter/bin/ski.js`
-will start a node shell with the `SKI` class available as a global variable.
+Running `SKI_REPL=1 node -r @dallaylaen/ski-interpreter`
+will start a Node.js shell with the `SKI` constructor available as a global variable.
 
 # Usage
 
@@ -148,6 +153,16 @@ const expr = ski.parse(process.argv[2]);
 for (const step of expr.walk({max: 100})) {
   console.log(`[${step.steps}] ${step.expr}`);
 }
+```
+
+## Types
+
+```typescript
+import { SKI, Expr, Lambda, Alias } from '@dallaylaen/ski-interpreter';
+
+import { search } from '@dallaylaen/ski-interpreter/extras';
+
+import { Quest } from '@dallaylaen/ski-interpreter/quest';
 ```
 
 ## Main features
@@ -176,7 +191,7 @@ ski.parse('S').equals(SKI.S); // true
 ski.parse('x').apply(ski.parse('y')).equals(ski.parse('x y')); // also true
 
 // defining new terms
-ski.add('T', 'CI'); // T x y = C I x y = I y x = y
+ski.add('T', 'CI'); // T x y = C I x y = I y x = y x
 ski.add('M', 'x->x x'); // M x = x x
 
 // also with native JavaScript implementations:
@@ -204,7 +219,7 @@ control over notation. Called without arguments it is equivalent to
 ```javascript
 const expr = ski.parse('S K K');
 
-expr.format()                        // 'S K K'  (default, terse)
+expr.format()                        // 'SKK'  (default, terse)
 expr.format({ terse: false })        // 'S(K)(K)' — every argument gets parentheses
 expr.format({ html: true })          // HTML-safe: free vars wrapped in <var>,
                                      // '->' becomes '-&gt;', fancyName used when set
@@ -217,7 +232,7 @@ expr.format({ lambda: ['(', '->', ')'], around: ['(', ')'], brackets: ['', ''] }
 
 // Redex highlighting (e.g. for step-by-step HTML output)
 ski.parse('I x').format({ html: true, redex: ['<b>', '</b>'] })
-// '<b>I</b> <var>x</var>'
+// '<b>I</b><var>x</var>'
 
 // inventory: show listed aliases by name, expand everything else
 const { T } = ski.getTerms();
@@ -227,7 +242,7 @@ expr.format({ inventory: { T } })    // keeps T as 'T', expands any other aliase
 The `brackets`, `var`, `around`, and `redex` options each take a `[open, close]`
 pair of strings; `lambda` takes a `[prefix, separator, suffix]` triple.
 
-`expr.diag()` will instead output an indented expression tree (breadth-first)
+`expr.diag()` will instead output an indented expression tree
 with class information and variables labeled for disambiguation.
 
 ## Variable scoping
@@ -246,7 +261,7 @@ const expr3 = ski.parse('x y'); // equal to neither
 const expr4 = ski.parse('x', {scope: scope1}).apply(ski.parse('y', {scope: scope1})); // equal to expr1
 ```
 
-Variables can also be created using magic `SKI.vars(scope)` method:
+Variables can also be created using the "magic" `SKI.vars(scope)` method:
 
 ```javascript
 const scope = {};
@@ -265,7 +280,7 @@ expr.traverse(e => e.equals(SKI.I) ? SKI.S.apply(SKI.K, SKI.K) : null);
 // here a returned `Expr` object replaces the subexpression,
 // whereas `null` means "leave it alone and descend if possible"
 
-expr.fold(0, (acc, e) => acc + (e.equals(SKI.K) ? acc+1 : acc));
+expr.fold(0, (acc, e) => acc + (e.equals(SKI.K) ? 1 : 0));
 // counts the number of K's in the expression
 ```
 
@@ -279,7 +294,7 @@ const { Quest } = SKI.quest;
 
 const q = new Quest({
     name: 'Test combinator T',
-    description: 'T x y should equal y x',
+    intro: 'T x y should equal y x',
     input: 'T',
     cases: [
         ['T x y', 'y x'],
@@ -287,7 +302,7 @@ const q = new Quest({
 });
 
 q.check('CI'); // pass
-q.check('a->b->b a'); // ditto
+q.check('a->b->b a'); // fail because lambdas are not allowed in quests by default
 q.check('K'); // fail
 q.check('K(K(y x))') // nope! The variable scopes won't match
 ```
@@ -296,19 +311,17 @@ See also [the quest guide](quest-authoring.md) for more details on building your
 
 # Package contents
 
-* `lib/ski-interpreter.cjs.js` - main entry point for Node.js;
-* `lib/ski-interpreter.esm.js` - main entry point for ES modules;
-* `lib/ski-interpreter.min.js` - minified version for browsers;
-* `lib/ski-quest.min.js` - script with the interpreter
-plus `QuestBox`, `QuestChapter`, and `QuestPage` classes
-for building interactive quest pages from JSON-encoded quest data;
+* `lib/cjs/*.js` - compiled Node files;
+* `lib/esm/*.js` - compiled ES modules;
+* `lib/types` - types;
 * `bin/ski.js` - a CLI REPL;
-* `types` - TypeScript type definitions.
+* [quest-authoring.md](quest-authoring.md) - a manual for creating new quests;
+* `README.md` - this file.
 
 # Thanks
 
 * [@ivanaxe](https://github.com/ivanaxe) for luring me into [icfpc 2011](http://icfpc2011.blogspot.com/2011/06/task-description-contest-starts-now.html) where I was introduced to combinators.
-* [@akuklev](https://github.com/akuklev) for explaining functional programming to me so many times that I actually got some idea.
+* [@akuklev](https://github.com/akuklev) for explaining functional programming to me so many times that I actually got an idea.
 * [One happy fellow](https://github.com/happyfellow-one) whose [riddle](https://blog.happyfellow.dev/a-riddle/) trolled me into writing an early `traverse` prototype.
 * [Darkwing3125](https://github.com/Darkwing3125) for posting multiple bug reports and feature requests.
 * [@dokutan](https://github.com/dokutan) for quest bug reports and contributions.
