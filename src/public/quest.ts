@@ -1,12 +1,15 @@
 export {
   Quest,
+  QuestCase,
+  QuestChapter,
+} from '../quest.ts';
+
+export type {
   QuestInputSpec,
   QuestCaseSpec,
   QuestSpec,
   QuestResult,
   QuestCaseResult,
-  QuestCase,
-  QuestChapter,
   QuestCapability,
   QuestCaseOptions,
   QuestVerifyOptions,
