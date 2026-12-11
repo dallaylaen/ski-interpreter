@@ -153,8 +153,6 @@
                 <span class="brand-new">New!</span>
                 Use <code>T a b = b a</code> or even <code>Y x = x (Y x)</code>
                 to declare atomic (possibly self-referencing) combinators that reduce in one step.
-                The syntax is still experimental, please share your feedback in this
-                <a href="https://github.com/dallaylaen/ski-interpreter/issues/18" target="_blank">issue</a>.
             </p>
             <p>
                 Enter <code>?</code> to get detailed info on syntax.
@@ -202,7 +200,6 @@
                     <code>name arg1 arg2 ... = &lt;expression&gt;</code>.
                     If the right-hand side contains the term's name,
                     a self-referencing term will be created.
-                    This feature is highly experimental.
                 </li>
             </ul>
             <p>Examples: </p>
@@ -210,6 +207,7 @@
                 <li><code>SIIx</code> evaluates to <code>x(x)</code> <i>// where x is a free variable;</i></li>
                 <li><code>T = S(K(SI))K</code> declares the T combinator;</li>
                 <li><code>M = SII; Mx</code> evaluates to x(x), M will <b>not</b> be available afterwards;</li>
+                <li><code>Z x y = x (Z x) y</code></li> declares a lazy fixed point combinator
                 <li><code>5 x y</code> evaluates to <code>x(x(x(x(x(y)))))</code>;</li>
                 <li><code>x-&gt;y-&gt;x</code> is an equivalent of <code>Kx</code>.</li>
             </ul>
