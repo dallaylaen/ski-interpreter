@@ -20,7 +20,7 @@ export type {
   EngineOptions,
 } from './parser.ts';
 
-export type {
+export {
   Expr,
   App,
   FreeVar,
