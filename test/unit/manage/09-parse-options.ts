@@ -21,7 +21,7 @@ describe('Parser: engine options as ParseOptions defaults', () => {
     expect(ski.options).to.deep.equal({
       numbers:      true,
       lambdas:      true,
-      atomic:       false,
+      atomic:       true,
       experimental: false,
       annotate:     false,
       addContext:   false,
@@ -39,15 +39,15 @@ describe('Parser: engine options as ParseOptions defaults', () => {
   });
 
   it('honors atomic/experimental overrides per parse() call', () => {
-    const ski = new SKI(); // atomic: false, experimental: false by default
+    const ski = new SKI({ preset: 'minimal' }); // atomic: false, experimental: false by default
 
     expect(() => ski.parse('M x = x x')).to.throw(/atomic terms explicitly/);
     const m1 = ski.parse('M x = x x', { atomic: true });
-    const m2 = ski.parse('M x = x x', { experimental: true });
+    expect(() => ski.parse('M x = x x', { experimental: true }))
+      .to.throw(/atomic terms explicitly/, 'atomic not experimental anymore');
+
     isInstanceOf(m1, Named);
-    isInstanceOf(m2, Named);
-    expect((m1 as Named).name).to.equal('M');
-    expect((m2 as Named).name).to.equal('M');
+    expect(m1.run(SKI.C).expr + '').to.equal('CC');
   });
 
   it('honors addContext override per parse() call', () => {

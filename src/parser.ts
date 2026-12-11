@@ -127,7 +127,7 @@ export const PRESETS: Record<ParsePreset, ParseOptions> = {
   stable: {
     numbers:      true,
     lambdas:      true,
-    atomic:       false,
+    atomic:       true,
     experimental: false,
   },
   full: {
@@ -693,7 +693,6 @@ function sanitizeOptions (options: ParseOptions = {}, defaultPreset?: ParsePrese
   const ret = { ...(preset ? PRESETS[preset] : {}), ...options };
   if (ret.experimental) {
     // turn on all experimental features here
-    ret.atomic = true;
   }
   return ret;
 }
