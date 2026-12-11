@@ -106,6 +106,7 @@ export type ParseOptions = {
   lambdas?: boolean,
   atomic?: boolean,
   experimental?: boolean,
+  compat?: boolean,
   // term restrictions
   allow?: string,
   // expression post-processing
@@ -312,7 +313,7 @@ export class Parser {
         this.allow.add(item.trim());
         continue;
       }
-      const term = this.parse(item);
+      const term = this.parse(item, { compat: true });
       if (!(term instanceof Named))
         throw new Error('bulkAdd: expected named term, got ' + term);
       this.add(term.name, term);
@@ -649,6 +650,8 @@ export class Parser {
     }
 
     if (tag === '@atomic') {
+      if (!options.compat)
+        throw new Error('@atomic annotation deprecated, use reduction-based syntax instead: F x y = y x');
       if (!(options.atomic ?? this.options.atomic))
         throw new Error('Please allow @atomic terms explicitly ("atomic": true)');
       const self = new FreeVar(name); // no scope, self-bound placeholder
