@@ -1,13 +1,11 @@
+// data
+V a b f = f a b;
+nil x = I;
 
-T=CI;
-V=BCT;
-L=BWB;
+// fix point
+Y f = f(Yf);
 
-nil = KI;
-
-fix = WSL;
-
-rev = V(fix (B(B(B(BC)(CBV))B)V)) nil;
+rev=V(Y (B(B(B(BC)(CBV))B)V)) nil;
 
 rev (V a (V b (V c (V d (V e nil)))))
 
