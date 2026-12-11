@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] 2026-12-11
+
+### BREAKING CHANGES
+
+* Atomic terms (`F x y = y x` or `Y f = f(Yf)`) no more considered experimental;
+* `@atomic` annotation deprecated (only allowed when reading a serialized interpreter).
+
+### Added
+
+* In addition to the SKI catch-all god object, the following are exported:
+  * classes: Expr, App, FreeVar, Lambda, Named, Alias, Church, Atomic, Primitive
+  * types (TS only): TermInfo, EvalOptions, EvalResult, TraverseOptions, TraverseCallback, ParsePreset, ParseOptions, EngineOptions
+* `import { ... } from '@dallaylaen/ski-interpreter/quest'` exposes the following:
+  * classes: Quest, QuestCase, QuestChapter;
+  * types: QuestInputSpec, QuestCaseSpec, QuestSpec, QuestResult, QuestCaseResult, QuestCapability, QuestCaseOptions, QuestVerifyOptions
+* `import { ... } from '@dallaylaen/ski-interpreter/extras'` exposes the following:
+  * functions: checkFormatOptions, deepFormat, equiv, search, toLambda, toSKI;
+  * types: SearchCallbackResult, SearchOptions, SearchCallback, SearchProgress, EquivResult.
+
+### Changed
+
+* step(), run(), and walk() have unified return type `EvalResult`
+* run(), walk(), and infer() have unified argument type: `EvalOptions`
+* module now packages granular *.js files instead of bundled CJS/ESM artifacts
+
 ## [3.1.2] 2026-12-06
 
 ### Fixed
