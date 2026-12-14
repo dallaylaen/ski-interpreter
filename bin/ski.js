@@ -493,7 +493,7 @@ function displayInfer (guess) {
   if (guess.expr)
     console.log(guess.expr.format(format));
 
-  for (const key of ['normal', 'proper', 'arity', 'discard', 'duplicate', 'steps']) {
+  for (const key of ['normal', 'proper', 'arity', 'regular', 'discard', 'duplicate', 'steps']) {
     if (guess[key] !== undefined && !quiet)
       console.log(`// ${key}: ${guess[key]}`);
   }
