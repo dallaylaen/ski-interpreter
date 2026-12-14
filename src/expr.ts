@@ -60,6 +60,7 @@ export type TermInfo = {
   skip?: Set<number>,   // indices of arguments that are discarded. nonempty implies discard.
   dup?: Set<number>,    // indices of arguments that are duplicated. nonempty implies duplicate.
   expr?: Expr,          // canonical form containing only lambdas, applications, and variables, if one exists
+  regular?: boolean,    // whether the first argument appears in the first (head) position of the canonical expression, if one exists
   steps?: number,       // number of reduction  steps taken to obtain the aforementioned information, if applicable
 }
 
@@ -1572,6 +1573,12 @@ function maybeLambda (args: FreeVar[], expr: Expr, caps : {discard?: boolean, du
       dup.add(i);
   }
 
+  // whether the first argument appears in the first (head) position of the body
+  let head: Expr = expr;
+  while (head instanceof App)
+    head = head.fun;
+  const regular = args.length > 0 && head instanceof FreeVar && head.name === args[0].name;
+
   for (let i = args.length; i-- > 0; )
     expr = new Lambda(args[i], expr);
 
@@ -1585,6 +1592,7 @@ function maybeLambda (args: FreeVar[], expr: Expr, caps : {discard?: boolean, du
     duplicate: !!dup.size  || caps.duplicate || false,
     discard:   !!skip.size || caps.discard   || false,
     proper,
+    regular,
   };
 }
 

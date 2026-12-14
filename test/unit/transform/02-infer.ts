@@ -39,14 +39,39 @@ describe('Expr.infer', () => {
 
   describeTerm(
     'K',
-    { normal: true, arity: 2, proper: true, discard: true, duplicate: false, skip: new Set([1]) },
+    { normal: true, arity: 2, proper: true, discard: true, duplicate: false, skip: new Set([1]), regular: true },
     'a->b->a'
   );
   describeTerm(
     'S',
-    { normal: true, arity: 3, proper: true, discard: false, duplicate: true, dup: new Set([2]) },
+    { normal: true, arity: 3, proper: true, discard: false, duplicate: true, dup: new Set([2]), regular: true },
     'x->y->z->x z (y z)',
     { steps: [1, 1] },
+  );
+  describeTerm(
+    'M=SII; M',
+    { normal: true, arity: 1, proper: true, discard: false, duplicate: true, regular: true },
+    'x->x x'
+  );
+  describeTerm(
+    'iota = x->xSK; iota',
+    { normal: true, arity: 1, proper: false, discard: true, duplicate: true, regular: true },
+    'x->x(a->b->c->a c (b c))(a->b->a)'
+  );
+  describeTerm(
+    'KI',
+    { normal: true, arity: 2, proper: true, discard: true, duplicate: false, skip: new Set([0]), regular: false },
+    'x->y->y'
+  );
+  describeTerm(
+    'T=CI; T',
+    { normal: true, arity: 2, proper: true, discard: false, duplicate: false, regular: false },
+    'x->y->y x'
+  );
+  describeTerm(
+    'T=CI; V=BCT; V',
+    { normal: true, arity: 3, proper: true, discard: false, duplicate: false, regular: false },
+    'x->y->z->z x y'
   );
   describeTerm(
     'SK',
