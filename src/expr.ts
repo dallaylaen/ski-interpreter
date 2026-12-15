@@ -407,16 +407,25 @@ export abstract class Expr {
     let expr: Expr = this;
     // eslint-disable-next-line no-labels
     main: for (let i = 0; i < options.maxArgs; i++) {
-      // keep reduction budget at bay.
-      // ideally should be increased with more args but that (predictably) causes very long test runs
-      const next = expr.run({ max: Math.max((options.max - steps) / 2, 10), maxSize: options.maxSize });
-      // console.log(`infer step ${i}, expr = ${expr}, probe = [${probe}]: `, next);
-      steps += next.steps;
+      // keep reduction budget at bay
+      const stepLimit = steps + Math.max((options.max - steps) / 2, 10);
+
+      // do run() by hand so that we catch the first step where the headOf becomes a var
+      let next = expr;
+      let head = false;
+
+      while (steps < stepLimit && !(head = headOf(next) instanceof FreeVar)) {
+        const res = next.step();
+        if (!res.changed || res.expr.size >= options.maxSize)
+          break;
+        next = res.expr;
+        steps++;
+      }
 
       // if !final, still append more args, e.g. CK(WWW) is a->a, not CK(omega)
-      if (next.final && firstVar(next.expr)) {
+      if (head) {
         // can't append more variables, return or recurse
-        expr = next.expr;
+        expr = next;
         if (!expr.any(e => !(e instanceof FreeVar || e instanceof App)))
           return maybeLambda(probe, expr, { steps });
         const list = expr.unroll();
@@ -444,7 +453,7 @@ export abstract class Expr {
         nargs++;
       const push = nthvar(nargs + i);
       probe.push(push);
-      expr = next.expr.apply(push);
+      expr = next.apply(push);
     }
     return { normal: false, proper: false, steps };
   }
@@ -1440,11 +1449,11 @@ export function args2lambda (args: FreeVar[], body: Expr) : Lambda {
   throw new Error('args2lambda: need at least one argument to build a lambda');
 }
 
-function firstVar (expr: Expr) {
+function headOf (expr: Expr): Expr {
   // yay premature optimization
   while (expr instanceof App)
     expr = expr.fun;
-  return expr instanceof FreeVar;
+  return expr;
 }
 
 export function lambda2code (self: FreeVar, args: FreeVar[], body: Expr):

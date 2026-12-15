@@ -117,7 +117,7 @@ describe('SKI.extras.search', () => {
       const gen = SKI.extras.search([SKI.K], { depth: 20, maxSize: 3 }, (_: Expr, p: TermInfo) => (p.normal ? { found: true, offset: 0 } : -1));
       for (const p of gen) {
         if (p.expr && p.expr.size !== undefined)
-          expect(p.expr.size).to.be.lessThanOrEqual(4);
+          expect(p.expr.size).to.be.lessThanOrEqual(3);
         expect(p.gen).to.be.below(9);
       }
     });

@@ -228,6 +228,18 @@ describe('Expr.infer', () => {
     { normal: false, proper: false }
   );
 
+  describeTerm(
+    'Yx=x(Yx); Y(CK)', // fix KI == I
+    { normal: true, proper: true, regular: true, discard: false, duplicate: false, arity: 1 },
+    'a->a'
+  );
+
+  describeTerm(
+    'Yx=x(Yx); x(Y(CK))', // fix KI == I
+    { normal: true, proper: false, regular: false, discard: false, duplicate: false, arity: 0 },
+    'x(a->a)'
+  );
+
   /*
     // TODO
 
