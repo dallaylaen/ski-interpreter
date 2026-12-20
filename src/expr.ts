@@ -51,17 +51,106 @@ export type EvalResult = {
   final?: boolean,
 };
 
+/**
+ *   A type representing properties of a term.
+ *   See also `infer()`.
+ */
 export type TermInfo = {
-  normal: boolean,      // whether the term becomes irreducible after receiving a number of arguments.
-  proper: boolean,      // whether the irreducible form is only contains its arguments. implies normal.
-  arity?: number,       // the number of arguments that is enough to reach the irreducible form
-  discard?: boolean,    // whether the term (or subterms, unless proper) can discard arguments.
-  duplicate?: boolean,  // whether the term (or subterms, unless proper) can duplicate arguments.
-  skip?: Set<number>,   // indices of arguments that are discarded. nonempty implies discard.
-  dup?: Set<number>,    // indices of arguments that are duplicated. nonempty implies duplicate.
-  expr?: Expr,          // canonical form containing only lambdas, applications, and variables, if one exists
-  regular?: boolean,    // whether the first argument appears in the first (head) position of the canonical expression, if one exists
-  steps?: number,       // number of reduction  steps taken to obtain the aforementioned information, if applicable
+  // TODO split into "normal: false", "headNormal: true", and "normal: true" subtypes
+  /** whether a normal form was reached during term examination.
+   *  `normal: true` implies `partialExpr` is omitted, `expr` is present,
+   *  and all other fields are defined,
+   *  except for empty sets which will still be skipped.
+   */
+  normal: boolean,
+  /** canonical irreducible form containing only variables, applications,
+   *  and lambda abstractions.
+   *  Implies normal: true
+   */
+  expr?: Expr,
+  /** The canonical form computation so far, in case it wasn't finished.
+   *  Implies normal: false.
+   */
+  partialExpr?: Expr,
+  /**
+   *  true iff at least head normal form was reached.
+   *  Head normal form is an equivalent lambda expression with a variable
+   *  (free or bound) in "head" position, followed by zero or more
+   *  arguments, whether canonized or not.
+   */
+  headNormal?: boolean,
+  /**
+   *  true iff the term is an application of its arguments and nothing else.
+   *  implies `normal: true`.
+   */
+  proper?: boolean,
+  /**
+   *  Whether the head-normal form starts with the first argument.
+   *
+   *  Note that some definitions of regularity may include the term being
+   *  proper and/or not using the first argument elsewhere.
+   *  Test for `proper: true` and `argUsage[0] === 1` explicitly if you are
+   *  using such stricter definition.
+   *
+   *  @deprecated. Please use `headIndex === 0` instead.
+   */
+  regular?: boolean,
+  /**
+   *  The number of arguments required to bring a variable to the head position.
+   *  Implies existence of head-normal form, but not necessarily normal form.
+   */
+  arity?: number,
+  /**
+   *  The index of the first argument that appears in the head position,
+   *  or -1 if it's a free variable (i.e. not bound by canonical term).
+   *  Implies `headNormal: true`.
+   */
+  headIndex?: number,
+  /**
+   *  The number of arguments following the head variable, if head-normal form
+   *  was reached.
+   *  Implies `headNormal: true`.
+   */
+  headArity?: number,
+  /**
+   *   The number of times each argument (0-indexed) appears in the canonical form.
+   *   Implies 'normal'.
+   *   The size of the array equals `arity`.
+   */
+  argUsage?: number[],
+  /**
+   *   Indices of arguments (starting from 0) which end up on the left-hand side
+   *   of an application at least once.
+   *   Implies 'normal'.
+   */
+  callable?: Set<number>,
+  /**
+   *  Whether the term discards any of its arguments, or includes a discarding term, if improper.
+   */
+  discard?: boolean,
+  /**
+   *  Whether the term duplicates any of its arguments, or includes a duplicating term, if improper.
+   */
+  duplicate?: boolean,
+  /**
+   *   @deprecated
+   *   Indices of direct arguments that are discarded, starting from 0.
+   *   Not included if empty; nonempty implies discard.
+   *   Please use `argUsage` instead.
+   */
+  skip?: Set<number>,
+  /**
+   *   @deprecated
+   *   Indices of direct arguments that are duplicated, starting from 0.
+   *   Not included if empty; nonempty implies duplicate.
+   *   Please use `argUsage` instead.
+   */
+  dup?: Set<number>,
+  /**
+   *  The number of reduction steps taken before reaching a normal form,
+   *  or giving up.
+   */
+  steps?: number,
 }
 
 export type Invocation = Expr | ((arg: Expr) => Invocation);
