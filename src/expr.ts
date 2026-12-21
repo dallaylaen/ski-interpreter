@@ -508,18 +508,15 @@ export abstract class Expr {
         break;
       const stepLimit = steps + stepsLeft;
 
-      // do run() by hand so that we catch the first step where the headOf becomes a var
-      let next = expr;
-
       // console.log(`steps: ${steps}, stepLimit: ${stepLimit}, args: ${ probe.join(', ')}, expr: ((${expr.toString()}))`);
 
       while (steps < stepLimit) {
-        if (headOf(next) instanceof FreeVar)
-          return inferenceMerge(probe, next, options, nargs, steps);
-        const res = next.step();
+        if (headOf(expr) instanceof FreeVar)
+          return inferenceMerge(probe, expr, options, nargs, steps);
+        const res = expr.step();
         if (!res.changed || res.expr.size >= options.maxSize)
           break;
-        next = res.expr;
+        expr = res.expr;
         steps++;
       }
 
@@ -528,7 +525,7 @@ export abstract class Expr {
         nargs++;
       const push = nthvar(nargs + i);
       probe.push(push);
-      expr = next.apply(push);
+      expr = expr.apply(push);
     }
 
     // no luck
