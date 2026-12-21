@@ -74,6 +74,40 @@ describe('ski CLI', () => {
       a.apply(b.apply(c)).expect(expr.run(a, b, c).expr);
       expect(exitCode).to.equal(0);
     });
+
+    it('enumerates equivalent seed terms without deduplicating', () => {
+      const { exitCode, stderr, stdout } = cli([
+        'search', '--enumerate', '--max-tries', '2', '--max-depth', '2', 'I', 'SKK'
+      ]);
+      expect(exitCode).to.equal(0);
+      expect(stderr).to.equal('');
+      expect(stdout.trim().split(/\r?\n/)).to.deep.equal(['I', 'SKK']);
+    });
+
+    it('prints terms without a normal form but does not reuse them', () => {
+      const divergent = 'SII(SII)';
+      const { exitCode, stdout } = cli([
+        'search', '--enumerate', '--max-depth', '2', '--max-tries', '4',
+        '--weights', '{"normal":0,"proper":0,"duplicate":0}', divergent, 'I'
+      ]);
+      expect(exitCode).to.equal(0);
+      expect(stdout).to.include(divergent + '\n');
+      expect(stdout.match(/SII\(SII\)/g)).to.have.length(1);
+    });
+
+    it('reports completion when enumerating verbosely', () => {
+      const { exitCode, stdout } = cli([
+        'search', '--enumerate', '-v', '--max-tries', '1', '--max-depth', '2', 'I'
+      ]);
+      expect(exitCode).to.equal(0);
+      expect(stdout).to.match(/Enumeration complete/);
+    });
+
+    it('rejects --target when enumerating', () => {
+      const { exitCode, stderr } = cli(['search', '--enumerate', '--target', 'I', 'I']);
+      expect(exitCode).to.equal(2);
+      expect(stderr).to.match(/--enumerate.*--target|--target.*--enumerate/);
+    });
   });
 
   describe('error handling', () => {

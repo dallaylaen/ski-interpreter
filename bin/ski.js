@@ -141,17 +141,19 @@ program
     + 'Terms are assumed equal if their inferred lambda expressions are equal.\n'
     + 'A target term is denoted by either an equivalent expression,\n'
     + 'or a set of equations (see -t below).\n'
-    + 'If no target is given, the first expression in the list is used as one.\n',
+    + 'In target-search mode, if no target is given, the first expression in the list is used as one.\n'
+    + 'With --enumerate, every positional expression is used as a seed, and all terms are printed.\n',
     'Expressions are returned as <name> = <expr>.'
   )
   .option('-t, --target <condition>', 'Target condition to satisfy, syntax: '
   + '"<id>: <expr> == <expr> [&& <expr> == <expr>]..." (may be repeated)',
   (val, prev) => { prev.push(val); return prev; }, [])
+  .option('--enumerate', 'Print every term generated instead of matching a target')
   .option('--max-depth <number>', 'Limit search depth', toInt('--max-depth'))
   .option('--max-tries <number>', 'Limit total terms probed', toInt('--max-tries'))
   .option('--weights <json>', 'Provide custom weights for ordering terms in JSON', JSON.parse)
   .action(async (terms, options) => {
-    if (!options.target.length && terms.length)
+    if (!options.enumerate && !options.target.length && terms.length)
       terms[0] = await readExpression(terms[0]);
     searchExpression(terms, options.target, options);
   });
@@ -851,7 +853,14 @@ function parseTarget (src) {
 function searchExpression (termStrs, targetSrcs, options) {
   let terms = termStrs;
   let targets;
-  if (targetSrcs.length)
+  if (options.enumerate && targetSrcs.length) {
+    console.error('ski: search: --enumerate cannot be used with --target');
+    process.exit(2);
+    return;
+  }
+  if (options.enumerate)
+    targets = [];
+  else if (targetSrcs.length)
     targets = targetSrcs.map(parseTarget);
   else {
     const [first, ...rest] = terms;
@@ -902,8 +911,15 @@ function searchExpression (termStrs, targetSrcs, options) {
       maxArgs:          runOptions.maxArgs,
       progressInterval: 10,
       weights:          options.weights ?? {},
+      noskip:           options.enumerate,
     },
     (e, p) => {
+      if (options.enumerate) {
+        printFound(formatExpr(e));
+        if (!p.expr)
+          return { found: true, offset: -1 };
+        return { found: true };
+      }
       if (!p.expr)
         return { offset: -1 };
       checkTerm(e);
@@ -949,13 +965,18 @@ function searchExpression (termStrs, targetSrcs, options) {
       const { value } = gen.next();
       if (value.stop) {
         clearInterval(bar);
-        if (pending.length === 0)
+        if (options.enumerate) {
+          printProgress(`// Enumeration complete: [${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
+          process.exitCode = 0;
+        } else if (pending.length === 0)
           printProgress(`// All targets satisfied: [${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
         else {
           printProgress(`// Not satisfied: ${pending.map(t => t.placeholder).join(', ')}: `
             + `[${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
         }
-        process.exit(pending.length === 0 ? 0 : 1);
+        if (!options.enumerate)
+          process.exit(pending.length === 0 ? 0 : 1);
+        return;
       }
       if (tick || value?.newGen) {
         printProgress(`// Progress: [${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s`);
@@ -967,6 +988,9 @@ function searchExpression (termStrs, targetSrcs, options) {
     step();
   } else {
     for (const _ of gen) { /* side effects happen inside checkTerm() */ }
+
+    if (options.enumerate)
+      return;
 
     if (pending.length === 0)
       process.exit(0);
