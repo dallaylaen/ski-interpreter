@@ -503,7 +503,7 @@ export abstract class Expr {
     let expr: Expr = this;
     for (let i = 0; i < options.maxArgs; i++) {
       // keep reduction budget at bay
-      const stepsLeft = Math.max(Math.floor((options.max - steps) / 2), 10);
+      const stepsLeft = Math.floor((options.max - steps) / 2);
       if (stepsLeft < 1)
         break;
       const stepLimit = steps + stepsLeft;
