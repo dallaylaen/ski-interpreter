@@ -40,6 +40,13 @@ export type EvalOptions = {
   steps?: number,
 };
 
+type InferOptionsInternal = {
+  max: number,
+  maxArgs: number,
+  maxSize: number,
+  skipNames: Record<string, boolean>,
+};
+
 export type EvalResult = {
   /** the computed expression */
   expr: Expr,
@@ -489,21 +496,26 @@ export abstract class Expr {
    * @returns {TermInfo}
    * @private
    */
-  _infer (options:{max: number, maxArgs: number, maxSize: number, skipNames: Record<string, boolean>}, nargs: number): TermInfo {
+  _infer (options: InferOptionsInternal, nargs: number): TermInfo {
     const probe: FreeVar[] = [];
     let steps = 0;
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     let expr: Expr = this;
-    // eslint-disable-next-line no-labels
-    main: for (let i = 0; i < options.maxArgs; i++) {
+    for (let i = 0; i < options.maxArgs; i++) {
       // keep reduction budget at bay
-      const stepLimit = steps + Math.max((options.max - steps) / 2, 10);
+      const stepsLeft = Math.max(Math.floor((options.max - steps) / 2), 10);
+      if (stepsLeft < 1)
+        break;
+      const stepLimit = steps + stepsLeft;
 
       // do run() by hand so that we catch the first step where the headOf becomes a var
       let next = expr;
-      let head = false;
 
-      while (steps < stepLimit && !(head = headOf(next) instanceof FreeVar)) {
+      // console.log(`steps: ${steps}, stepLimit: ${stepLimit}, args: ${ probe.join(', ')}, expr: ((${expr.toString()}))`);
+
+      while (steps < stepLimit) {
+        if (headOf(next) instanceof FreeVar)
+          return inferenceMerge(probe, next, options, nargs, steps);
         const res = next.step();
         if (!res.changed || res.expr.size >= options.maxSize)
           break;
@@ -512,38 +524,14 @@ export abstract class Expr {
       }
 
       // if !final, still append more args, e.g. CK(WWW) is a->a, not CK(omega)
-      if (head) {
-        // can't append more variables, return or recurse
-        expr = next;
-        if (!expr.any(e => !(e instanceof FreeVar || e instanceof App)))
-          return maybeLambda(probe, expr, { steps });
-        const list = expr.unroll();
-        let discard = false;
-        let duplicate = false;
-        const acc = [];
-        for (let j = 1; j < list.length; j++) {
-          const sub = list[j]._infer(
-            { maxArgs: options.maxArgs - nargs, max: options.max - steps, maxSize: options.maxSize, skipNames: options.skipNames }, // limit recursion
-            nargs + i // avoid variable name clashes
-          );
-          steps += sub.steps ?? 0;
-          if (!sub.expr)
-            // eslint-disable-next-line no-labels
-            break main; // press f to pay respects
-          if (sub.discard)
-            discard = true;
-          if (sub.duplicate)
-            duplicate = true;
-          acc.push(sub.expr);
-        }
-        return maybeLambda(probe, list[0].apply(...acc), { discard, duplicate, steps });
-      }
       while (options.skipNames[nthvar(nargs + i).name])
         nargs++;
       const push = nthvar(nargs + i);
       probe.push(push);
       expr = next.apply(push);
     }
+
+    // no luck
     return { normal: false, proper: false, steps };
   }
 
@@ -1545,6 +1533,94 @@ function headOf (expr: Expr): Expr {
   return expr;
 }
 
+function inferenceMerge (args: FreeVar[], expr: Expr, options: InferOptionsInternal, nargs: number, steps: number): TermInfo {
+  let discard = false;
+  let duplicate = false;
+  let normal = true;
+
+  // TODO if proper, skip subterming
+
+  const [head, ...terms] = expr.unroll();
+  let impl = head;
+  const headIndex = args.indexOf(head as FreeVar);
+
+  for (let i = 0; i < terms.length; i++) {
+    const part = terms[i]._infer({
+      max:       options.max - steps,
+      maxArgs:   options.maxArgs - (args.length || 1),
+      maxSize:   options.maxSize,
+      skipNames: options.skipNames,
+    }, nargs + args.length);
+    steps += part.steps ?? 0;
+    if (part.discard)
+      discard = true;
+    if (part.duplicate)
+      duplicate = true;
+    if (part.expr)
+      impl = impl.apply(part.expr);
+    else {
+      impl = impl.apply(part.partialExpr ?? terms[i]);
+      normal = false;
+    }
+  }
+
+  const normalOnly = normal ? inferenceNormal(args, impl) : { proper: false };
+
+  if (normalOnly.skip && normalOnly.skip.size > 0)
+    discard = true;
+  if (normalOnly.dup && normalOnly.dup.size > 0)
+    duplicate = true;
+
+  // re-apply probe vars
+  for (let i = args.length; i-- > 0; )
+    impl = new Lambda(args[i], impl);
+
+  return {
+    headNormal: true,
+    ...(normal ? { expr: impl } : {}),
+    ...(normal ? {} : { partialExpr: impl }),
+    ...normalOnly,
+    arity:      args.length,
+    headArity:  terms.length,
+    normal,
+    headIndex,
+    discard,
+    duplicate,
+    steps,
+    regular:    headIndex === 0,
+  }
+}
+
+function inferenceNormal (args: FreeVar[], impl: Expr): Partial<TermInfo> {
+  const argUsage = args.map(() => 0);
+  impl.traverse(e => {
+    if (!(e instanceof FreeVar))
+      return;
+    const n = args.indexOf(e);
+    if (n >= 0)
+      argUsage[n]++;
+  });
+
+  // skip & dup are sets of argssUsage indices with values == 0 and > 1, respectively
+  const skip = new Set<number>();
+  const dup = new Set<number>();
+  for (let i = 0; i < argUsage.length; i++) {
+    if (argUsage[i] === 0)
+      skip.add(i);
+    else if (argUsage[i] > 1)
+      dup.add(i);
+  }
+
+  const proper = !impl.any(e => !(e instanceof App || (e instanceof FreeVar && args.indexOf(e) >= 0)));
+
+  return {
+    argUsage,
+    skip,
+    dup,
+    proper,
+  }
+}
+
 export function lambda2code (self: FreeVar, args: FreeVar[], body: Expr):
   { code: string, env: Record<string, Expr>, arity: number, selfRef: boolean } {
   if (args.length === 0)
@@ -1632,66 +1708,6 @@ export function lambda2code (self: FreeVar, args: FreeVar[], body: Expr):
   code = preamble + code;
 
   return { code, env, arity: args.length, selfRef };
-}
-
-/**
- * @private
- * Given a list of free variables, an expression, and some capabilities of the context,
- * return either a lambda term, or the original expression if no lambda abstraction is needed,
- * plus some metadata about the term and the context.
- *
- * Used by infer() internally.
- *
- * @param {FreeVar[]} args
- * @param {Expr} expr
- * @param {object} caps
- * @returns {TermInfo}
- */
-function maybeLambda (args: FreeVar[], expr: Expr, caps : {discard?: boolean, duplicate?: boolean, steps: number}): TermInfo {
-  const count = new Array(args.length).fill(0);
-  let proper = true;
-  expr.traverse(e => {
-    if (e instanceof FreeVar) {
-      const index = args.findIndex(a => a.name === e.name);
-      if (index >= 0) {
-        count[index]++;
-        return;
-      }
-    }
-    if (!(e instanceof App))
-      proper = false;
-  });
-
-  const skip : Set<number> = new Set();
-  const dup : Set<number> = new Set();
-  for (let i = 0; i < args.length; i++) {
-    if (count[i] === 0)
-      skip.add(i);
-    else if (count[i] > 1)
-      dup.add(i);
-  }
-
-  // whether the first argument appears in the first (head) position of the body
-  let head: Expr = expr;
-  while (head instanceof App)
-    head = head.fun;
-  const regular = args.length > 0 && head instanceof FreeVar && head.name === args[0].name;
-
-  for (let i = args.length; i-- > 0; )
-    expr = new Lambda(args[i], expr);
-
-  return {
-    normal:    true,
-    steps:     caps.steps,
-    expr,
-    arity:     args.length,
-    ...(skip.size ? { skip } : {}),
-    ...(dup.size ? { dup } : {}),
-    duplicate: !!dup.size  || caps.duplicate || false,
-    discard:   !!skip.size || caps.discard   || false,
-    proper,
-    regular,
-  };
 }
 
 function nthvar (n: number): FreeVar {

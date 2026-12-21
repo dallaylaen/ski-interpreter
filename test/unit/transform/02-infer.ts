@@ -1,6 +1,9 @@
+import { describe, it } from 'mocha';
 import { expect } from 'chai';
-import { SKI } from '../../../src';
+import { Expr, SKI } from '../../../src';
 import { TermInfo } from '../../../src/expr';
+
+import { isInstanceOf } from '../../lib/assert';
 
 describe('Expr.infer', () => {
   describe('properties', () => {
@@ -21,11 +24,28 @@ describe('Expr.infer', () => {
     });
   });
 
+  describe('some edge cases', () => {
+    it('Should withstand atomic Y', () => {
+      const ski = new SKI();
+      const Y = ski.parse('Yx=x(Yx)');
+
+      const result = Y.infer({ max: 200, maxArgs: 5, maxSize: 30 });
+
+      expect(result.normal).to.equal(false, 'no normal form, sorry');
+      expect(result.arity).to.equal(1, 'arity should be 1');
+      expect(result.headNormal).to.equal(true, 'at least head-normal term reached');
+
+      isInstanceOf(result.partialExpr, Expr, 'partialExpr should be an expression');
+      expect(result.partialExpr.toString()).to.match(/a->a\(a\(a/,
+        'partialExpr stringifies to some kind of infinity');
+    });
+  });
+
   // now expression test cases
   // proper terms
   describeTerm(
     'I',
-    { normal: true, arity: 1, proper: true, discard: false, duplicate: false },
+    { normal: true, arity: 1, headArity: 0, headIndex: 0, proper: true, discard: false, duplicate: false },
     'x->x',
     { steps: [1, 2] },
   );
@@ -342,11 +362,11 @@ function describeTerm (
         if (flags.proper)
           expect(flags.normal).to.equal(true, 'Proper implies normal');
         if (typeof flags.arity === 'number')
-          expect(flags.normal).to.equal(true, 'Arity implies normal');
+          expect(flags.headNormal).to.equal(true, 'Arity implies headNormal');
       });
 
       it('produces exactly expected properties', () => {
-        expect(flags).to.deep.include(expected, 'Term: ' + term);
+        expect(flags).to.deep.include(expected, 'Term: ((' + term + ')), flags = ' + JSON.stringify(flags) + ' vs ' + JSON.stringify(expected) );
       });
 
       if (lambda || flags.normal) {
