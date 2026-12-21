@@ -1083,23 +1083,6 @@ export class Named extends Expr {
 /** A synthetic key for debugging/distinguishing variables. */
 let freeId = 0;
 
-const varInfo: TermInfo = {
-  normal:     true,
-  proper:     false,
-  headIndex:  -1,
-  headArity:  0,
-  headNormal: true,
-  argUsage:   [],
-  steps:      0,
-  discard:    false,
-  duplicate:  false,
-  arity:      0,
-  callable:   new Set(),
-  skip:       new Set(),
-  dup:        new Set(),
-  regular:    false,
-};
-
 /**
  * A named variable.
  *
@@ -1123,13 +1106,6 @@ export class FreeVar extends Named {
     this.id = ++freeId;
     // TODO replace with null and scope??[notmatching] everywhere, but later
     this.scope = scope === undefined ? this : scope;
-  }
-
-  _infer (options: InferOptionsInternal, nargs: number): TermInfo {
-    return {
-      ...varInfo,
-      expr: this,
-    };
   }
 
   equals (other: Expr): boolean {
