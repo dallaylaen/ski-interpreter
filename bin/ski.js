@@ -879,28 +879,23 @@ function searchExpression (termStrs, targetSrcs, options) {
   }
 
   const seed = terms.map(s => ski.parse(s));
-  const pending = targets.slice();
+  const pending = new Set(targets);
 
   // overridden below in verbose mode to avoid clobbering the in-progress line
   let printFound = (text) => console.log(text);
 
-  const checkTerm = (term) => {
-    for (let i = pending.length - 1; i >= 0; i--) {
-      const target = pending[i];
-      let ok = true;
-      for (const [left, right] of target.conditions) {
-        const l = (left.subst(target.placeholder, term) ?? left).infer(runOptions);
-        const r = (right.subst(target.placeholder, term) ?? right).infer(runOptions);
-        if (!l.expr || !r.expr || !l.expr.equals(r.expr)) {
-          ok = false;
-          break;
-        }
-      }
-      if (ok) {
-        printFound(`${target.placeholder} = ${formatExpr(term)};`);
-        pending.splice(i, 1);
-      }
+  const handleResult = (result) => {
+    if (options.enumerate) {
+      if (result.found)
+        printFound(formatExpr(result.expr));
+      return false;
     }
+
+    for (const target of result.found || []) {
+      if (pending.delete(target))
+        printFound(`${target.placeholder} = ${formatExpr(result.expr)};`);
+    }
+    return pending.size === 0;
   };
 
   const gen = SKI.extras.search(
@@ -913,19 +908,7 @@ function searchExpression (termStrs, targetSrcs, options) {
       weights:          options.weights ?? {},
       noskip:           options.enumerate,
     },
-    (e, p) => {
-      if (options.enumerate) {
-        printFound(formatExpr(e));
-        if (!p.expr)
-          return { found: true, offset: -1 };
-        return { found: true };
-      }
-      if (!p.expr)
-        return { offset: -1 };
-      checkTerm(e);
-      if (pending.length === 0)
-        return { found: true, stop: true };
-    }
+    searchCallback(targets, options.enumerate)
   );
   const t0 = Date.now();
 
@@ -956,6 +939,21 @@ function searchExpression (termStrs, targetSrcs, options) {
 
     const elapsed = () => ((Date.now() - t0) / 1000).toFixed(2);
 
+    const complete = (value) => {
+      clearInterval(bar);
+      if (options.enumerate) {
+        printProgress(`// Enumeration complete: [${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
+        process.exitCode = 0;
+      } else if (pending.size === 0) {
+        printProgress(`// All targets satisfied: [${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
+        process.exitCode = 0;
+      } else {
+        printProgress(`// Not satisfied: ${[...pending].map(t => t.placeholder).join(', ')}: `
+          + `[${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
+        process.exitCode = 1;
+      }
+    };
+
     let tick = true;
     const bar = setInterval(() => {
       tick = true;
@@ -963,19 +961,13 @@ function searchExpression (termStrs, targetSrcs, options) {
 
     const step = () => {
       const { value } = gen.next();
+      if (handleResult(value)) {
+        gen.return();
+        complete(value);
+        return;
+      }
       if (value.stop) {
-        clearInterval(bar);
-        if (options.enumerate) {
-          printProgress(`// Enumeration complete: [${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
-          process.exitCode = 0;
-        } else if (pending.length === 0)
-          printProgress(`// All targets satisfied: [${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
-        else {
-          printProgress(`// Not satisfied: ${pending.map(t => t.placeholder).join(', ')}: `
-            + `[${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
-        }
-        if (!options.enumerate)
-          process.exit(pending.length === 0 ? 0 : 1);
+        complete(value);
         return;
       }
       if (tick || value?.newGen) {
@@ -987,17 +979,38 @@ function searchExpression (termStrs, targetSrcs, options) {
 
     step();
   } else {
-    for (const _ of gen) { /* side effects happen inside checkTerm() */ }
+    for (const result of gen) {
+      if (handleResult(result)) {
+        process.exitCode = 0;
+        return;
+      }
+    }
 
     if (options.enumerate)
       return;
 
-    if (pending.length === 0)
-      process.exit(0);
-
-    console.log(`// Not satisfied: ${pending.map(t => t.placeholder).join(', ')}`);
-    process.exit(1);
+    console.log(`// Not satisfied: ${[...pending].map(t => t.placeholder).join(', ')}`);
+    process.exitCode = 1;
   }
+}
+
+function searchCallback (targets, enumerate) {
+  return (term, props) => {
+    if (enumerate) {
+      if (!props.expr)
+        return { found: true, offset: -1 };
+      return { found: true };
+    }
+    if (!props.expr)
+      return { offset: -1 };
+
+    const found = targets.filter(target => target.conditions.every(([left, right]) => {
+      const l = (left.subst(target.placeholder, term) ?? left).infer(runOptions);
+      const r = (right.subst(target.placeholder, term) ?? right).infer(runOptions);
+      return l.expr && r.expr && l.expr.equals(r.expr);
+    }));
+    return found.length ? { found } : undefined;
+  };
 }
 
 function extractExpression (targetStr, termStrs) {

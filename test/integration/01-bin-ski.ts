@@ -75,6 +75,19 @@ describe('ski CLI', () => {
       expect(exitCode).to.equal(0);
     });
 
+    for (const verbose of [false, true]) {
+      it(`reports each matching target once and in order${verbose ? ' verbosely' : ''}`, () => {
+        const { exitCode, stdout } = cli([
+          'search', ...(verbose ? ['-v'] : []), '--max-tries', '4', '--max-depth', '2',
+          '--target', 'a: a == a', '--target', 'b: b == K', 'I', 'K'
+        ]);
+        expect(exitCode).to.equal(0);
+        expect(stdout.match(/^a = /gm)).to.have.length(1);
+        expect(stdout.match(/^b = /gm)).to.have.length(1);
+        expect(stdout.indexOf('a = I;')).to.be.lessThan(stdout.indexOf('b = K;'));
+      });
+    }
+
     it('enumerates equivalent seed terms without deduplicating', () => {
       const { exitCode, stderr, stdout } = cli([
         'search', '--enumerate', '--max-tries', '2', '--max-depth', '2', 'I', 'SKK'
