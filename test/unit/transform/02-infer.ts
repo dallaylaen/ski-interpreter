@@ -138,6 +138,18 @@ describe('Expr.infer', () => {
     { normal: true, arity: 2, proper: true, discard: false, duplicate: true, dup: new Set([0]) },
     'x->y->x(x(x(x(x y))))'
   );
+  describeTerm(
+    '42',
+    { normal: true, arity: 2, proper: true, discard: false, duplicate: true, dup: new Set([0]) },
+    undefined,
+    { steps: [1, 10] }
+  );
+  describeTerm(
+    '1042',
+    { normal: true, arity: 2, proper: true, discard: false, duplicate: true, dup: new Set([0]) },
+    undefined,
+    { steps: [1, 10] }
+  );
 
   // improper normal terms
 
@@ -239,14 +251,36 @@ describe('Expr.infer', () => {
     'x(a->b->b)(a->b->b)(a->b->b)(a->b->b)',
   );
 
-  // exterminated omega
+  // discarding of nonterminating terms remains terminating
   describeTerm(
     'CK(WWW)',
     { normal: true, arity: 1, proper: true, discard: false, duplicate: false },
     'x->x'
   );
 
+  describeTerm(
+    'Yx=x(Yx); Y(CK)', // fix KI == I
+    { normal: true, proper: true, regular: true, discard: false, duplicate: false, arity: 1 },
+    'a->a'
+  );
+
+  describeTerm(
+    'Yx=x(Yx); x(Y(CK))', // fix KI == I
+    { normal: true, proper: false, regular: false, discard: false, duplicate: false, arity: 0 },
+    'x(a->a)'
+  );
+
   // non-normal terms, expect partial success
+  describeTerm(
+    'Yx = x(Yx)',
+    { normal: false, proper: false, headNormal: true, arity: 1, headArity: 1, headIndex: 0 },
+  )
+
+  describeTerm(
+    'Yx = x(Yx); Y(SI)',
+    { normal: false, proper: false, headNormal: true, arity: 1, headArity: 1, headIndex: 0 },
+  )
+
   describeTerm(
     '(a->a a)(a->b->c->b(a a b)c)',
     { normal: false, proper: false },
@@ -264,16 +298,18 @@ describe('Expr.infer', () => {
   );
 
   describeTerm(
-    'Yx=x(Yx); Y(CK)', // fix KI == I
-    { normal: true, proper: true, regular: true, discard: false, duplicate: false, arity: 1 },
-    'a->a'
-  );
+    'S(S(SS))SSS',
+    { normal: false, headNormal: true, arity: 1 },
+    undefined,
+    { max: 50, steps: [0, 50] }
+  )
 
   describeTerm(
-    'Yx=x(Yx); x(Y(CK))', // fix KI == I
-    { normal: true, proper: false, regular: false, discard: false, duplicate: false, arity: 0 },
-    'x(a->a)'
-  );
+    'SII(SII)',
+    { normal: false, proper: false, headNormal: false },
+    undefined,
+    { max: 50, steps: [0, 50] }
+  )
 
   /*
     // TODO
@@ -355,8 +391,8 @@ function describeTerm (
       // console.log('testing ' + term);
 
       const runOptions = {
-        max:     options.max,
-        maxArgs: options.maxArgs,
+        max:     options.max     ?? 100,
+        maxArgs: options.maxArgs ?? 32,
       };
 
       const ski = new SKI();
@@ -369,6 +405,7 @@ function describeTerm (
         const limits = options.steps;
         if (limits)
           expect(steps).to.be.within(limits[0], limits[1]);
+        expect(steps).to.be.within(0, runOptions.max);
       });
 
       it('produces logically consistent properties', () => {
@@ -389,7 +426,9 @@ function describeTerm (
           expect(canon).to.be.an.instanceOf(SKI.classes.Expr);
         });
         it('is idempotent', () => {
-          canon!.expect(canon!.infer().expr!);
+          const redo = canon!.infer({ max: 100 });
+          canon!.expect(redo.expr!);
+          // TODO expect(redo.steps).to.equal(0);
         });
         it('is back parseable', () => {
           canon!.expect(ski.parse('' + canon));
@@ -400,6 +439,12 @@ function describeTerm (
         it('produces exactly expected result ' + lambda, () => {
           ski.parse(lambda).expect(canon!);
         });
+      }
+
+      if (!flags.normal) {
+        it('produces partial result', () => {
+          // TODO ensure partialExpr is present
+        })
       }
     } catch (err) {
       it('doesn\'t die', () => {
