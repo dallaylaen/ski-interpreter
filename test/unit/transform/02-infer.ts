@@ -39,6 +39,21 @@ describe('Expr.infer', () => {
       expect(result.partialExpr.toString()).to.match(/a->a\(a\(a/,
         'partialExpr stringifies to some kind of infinity');
     });
+
+    it('returns the same for x and Ix', () => {
+      const ski = new SKI();
+      const x = ski.parse('x');
+      const Ix = SKI.I.apply(x);
+
+      const resultX = x.infer();
+      const resultIx = Ix.infer();
+
+      // steps are different, remove
+      delete resultX.steps;
+      delete resultIx.steps;
+
+      expect(resultIx).to.deep.equal(resultX);
+    });
   });
 
   // now expression test cases
@@ -75,7 +90,7 @@ describe('Expr.infer', () => {
   );
   describeTerm(
     'iota = x->xSK; iota',
-    { normal: true, arity: 1, proper: false, discard: true, duplicate: true, regular: true },
+    { normal: true, arity: 1, proper: false, discard: true, duplicate: true, regular: true, callable: new Set([0]) },
     'x->x(a->b->c->a c (b c))(a->b->a)'
   );
   describeTerm(
