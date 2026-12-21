@@ -532,7 +532,8 @@ export abstract class Expr {
     }
 
     // no luck
-    return { normal: false, proper: false, steps };
+    // TODO must return partialExpr here but it causes unrelated parts to break
+    return { normal: false, headNormal: false, proper: false, steps };
   }
 
   /**
@@ -1545,12 +1546,15 @@ function inferenceMerge (args: FreeVar[], expr: Expr, options: InferOptionsInter
   const headIndex = args.indexOf(head as FreeVar);
 
   for (let i = 0; i < terms.length; i++) {
-    const part = terms[i]._infer({
-      max:       options.max - steps,
-      maxArgs:   options.maxArgs - (args.length || 1),
-      maxSize:   options.maxSize,
-      skipNames: options.skipNames,
-    }, nargs + args.length);
+    const composite = terms[i].any(e => !(e instanceof FreeVar || e instanceof App));
+    const part = composite
+      ? terms[i]._infer({
+        max:       options.max - steps,
+        maxArgs:   options.maxArgs - (args.length),
+        maxSize:   options.maxSize,
+        skipNames: options.skipNames,
+      }, nargs + args.length)
+      : { expr: terms[i], steps: 0, normal: true };
     steps += part.steps ?? 0;
     if (part.discard)
       discard = true;
