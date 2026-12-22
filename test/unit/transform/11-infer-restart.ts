@@ -8,7 +8,15 @@ const ski = new SKI();
 describe('infer is restartable', () => {
   checkSample('S(SKK)(SKK)', { max: 7 }, { expr: 'a->a a', proper: true, arity: 1, steps: [1, 20] });
 
-  checkSample('(WB)(WB)(WB)I', { max: 7 }, { expr: 'a->a', proper: true, arity: 1, steps: [1, 100] });
+  checkSample('(WB)(WB)(WB)I', { max: 7 }, { expr: 'I', proper: true, arity: 1, steps: [1, 100] });
+
+  checkSample('X=a->aSK; X(X(X(X(X(X(XX))))(XX)))', { max: 7 }, { expr: 'B' });
+
+  checkSample('Yx = x(Yx); Y(KI)', { max: 7 }, { expr: 'I' });
+
+  checkSample('N a b c d = b(a d c); N(NII)', { max: 6 }, { expr: 'B' });
+
+  checkSample('15 (S(K(S(SKK)))K)', { max: 20, maxArgs: 35 }, { expr: '15 (CI)' });
 });
 
 function checkSample (
@@ -38,7 +46,7 @@ function checkSample (
       const { expr: wantExpr, steps: wantSteps, ...wantContent } = expected;
 
       if (wantExpr)
-        ski.parse(wantExpr).expect(haveExpr);
+        ski.parse(wantExpr).infer().expr!.expect(haveExpr);
 
       if (Array.isArray(wantSteps))
         expect(total).to.be.within(wantSteps[0], wantSteps[1]);
@@ -56,7 +64,7 @@ function checkSample (
     describe('iterations', () => {
       const sticky : TermInfo = { normal: false };
       for (let i = 0; i < trace.length; i++) {
-        it('[' + i + ']: ' + trace[i].partialExpr, () => {
+        it('[' + i + ']: ' + trace[i].partialExpr + ' -> ' + JSON.stringify(trace[i]), () => {
           const entry = trace[i];
           expect(entry.steps).to.be.within(1, options.max);
           expect(entry).to.deep.contain(sticky);
