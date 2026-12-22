@@ -480,12 +480,13 @@ export abstract class Expr {
       if (e instanceof Lambda)
         skipSkip.add(e.arg);
     });
-    return this._infer({
+    const info = this._infer({
       max:     options.max ?? DEFAULTS.max,
       maxArgs: options.maxArgs ?? DEFAULTS.maxArgs,
       maxSize: options.maxSize ?? DEFAULTS.maxSize,
       skipNames,
     }, 0);
+    return { ...info, steps: (info.steps ?? 0) + (options.steps ?? 0) };
     // TODO maybe traverse() if no normal form was found
   }
 
@@ -520,6 +521,9 @@ export abstract class Expr {
         steps++;
       }
 
+      if (!wantArg(expr))
+        break;
+
       // if !final, still append more args, e.g. CK(WWW) is a->a, not CK(omega)
       while (options.skipNames[nthvar(nargs + i).name])
         nargs++;
@@ -529,8 +533,9 @@ export abstract class Expr {
     }
 
     // no luck
-    // TODO must return partialExpr here but it causes unrelated parts to break
-    return { normal: false, headNormal: false, proper: false, steps };
+    for (let i = probe.length; i-- > 0;)
+      expr = new Lambda(probe[i], expr);
+    return { normal: false, headNormal: false, proper: false, steps, partialExpr: expr };
   }
 
   /**
@@ -1723,6 +1728,18 @@ export function lambda2code (self: FreeVar, args: FreeVar[], body: Expr):
 
 function nthvar (n: number): FreeVar {
   return new FreeVar('abcdefgh'[n] ?? 'x' + n);
+}
+
+function wantArg (e: Expr) {
+  const [head, ...tail] = e.unroll();
+  let invoke: ((arg: Expr) => (Invocation | null)) = s => head.invoke(s);
+  for (let i = 0; i < tail.length; i++) {
+    const res = invoke(tail[i]);
+    if (typeof res !== 'function')
+      return false;
+    invoke = res;
+  }
+  return true;
 }
 
 /**
