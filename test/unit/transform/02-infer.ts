@@ -1,6 +1,6 @@
 import { describe, it } from 'mocha';
 import { expect } from 'chai';
-import { Expr, SKI } from '../../../src';
+import { Expr, Lambda, SKI } from '../../../src';
 import { TermInfo } from '../../../src/expr';
 
 import { isInstanceOf } from '../../lib/assert';
@@ -443,7 +443,11 @@ function describeTerm (
 
       if (!flags.normal) {
         it('produces partial result', () => {
-          // TODO ensure partialExpr is present
+          const expr = flags.partialExpr;
+          isInstanceOf(expr, Expr);
+          // TODO add more checks
+          if (flags.headNormal)
+            isInstanceOf(expr, Lambda);
         })
       }
     } catch (err) {
