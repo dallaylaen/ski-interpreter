@@ -1,6 +1,11 @@
 'use strict';
 
-import { unwrap, prepareWrapper, TraverseValue } from './internal.ts';
+import {
+  unwrap,
+  prepareWrapper,
+  TraverseValue,
+  NameStream,
+} from './internal.ts';
 
 const DEFAULTS = {
   max:     1000,
@@ -44,7 +49,7 @@ type InferOptionsInternal = {
   max: number,
   maxArgs: number,
   maxSize: number,
-  skipNames: Record<string, boolean>,
+  names: NameStream,
 };
 
 export type EvalResult = {
@@ -470,22 +475,23 @@ export abstract class Expr {
    * @return {TermInfo}
    */
   infer (options : EvalOptions = {}): TermInfo {
-    // First gather the names which can collide with generated variables and forbid them.
-    // TODO confusing naming, rewrite.
-    const skipNames: Record<string, boolean> = {};
-    const skipSkip: Set<Expr> = new Set();
+    // Collect the names what should not be used for generated variables
+    // to avoid confusing output. Lambda arguments are exempted: (a->a).infer == (a->a)
+    const skipNames = new Set<string>();
+    const shieldedVars = new Set<Named>();
     this.traverse(e => {
-      if (e instanceof Named && !skipSkip.has(e))
-        skipNames[e.name] = true;
+      if (e instanceof Named && !shieldedVars.has(e))
+        skipNames.add(e.name);
       if (e instanceof Lambda)
-        skipSkip.add(e.arg);
+        shieldedVars.add(e.arg);
     });
+
     const info = this._infer({
       max:     options.max ?? DEFAULTS.max,
       maxArgs: options.maxArgs ?? DEFAULTS.maxArgs,
       maxSize: options.maxSize ?? DEFAULTS.maxSize,
-      skipNames,
-    }, 0);
+      names:   new NameStream({ skip: skipNames }),
+    });
     return { ...info, steps: (info.steps ?? 0) + (options.steps ?? 0) };
     // TODO maybe traverse() if no normal form was found
   }
@@ -497,7 +503,7 @@ export abstract class Expr {
    * @returns {TermInfo}
    * @private
    */
-  _infer (options: InferOptionsInternal, nargs: number): TermInfo {
+  _infer (options: InferOptionsInternal): TermInfo {
     const probe: FreeVar[] = [];
     let steps = 0;
     // eslint-disable-next-line @typescript-eslint/no-this-alias
@@ -513,7 +519,7 @@ export abstract class Expr {
 
       while (steps < stepLimit) {
         if (headOf(expr) instanceof FreeVar)
-          return inferenceMerge(probe, expr, options, nargs, steps);
+          return inferenceMerge(probe, expr, options, steps);
         const res = expr.step();
         if (!res.changed || res.expr.size >= options.maxSize)
           break;
@@ -525,9 +531,7 @@ export abstract class Expr {
         break;
 
       // if !final, still append more args, e.g. CK(WWW) is a->a, not CK(omega)
-      while (options.skipNames[nthvar(nargs + i).name])
-        nargs++;
-      const push = nthvar(nargs + i);
+      const push = new FreeVar(options.names.next());
       probe.push(push);
       expr = expr.apply(push);
     }
@@ -1536,7 +1540,7 @@ function headOf (expr: Expr): Expr {
   return expr;
 }
 
-function inferenceMerge (args: FreeVar[], expr: Expr, options: InferOptionsInternal, nargs: number, steps: number): TermInfo {
+function inferenceMerge (args: FreeVar[], expr: Expr, options: InferOptionsInternal, steps: number): TermInfo {
   let discard = false;
   let duplicate = false;
   let normal = true;
@@ -1551,11 +1555,11 @@ function inferenceMerge (args: FreeVar[], expr: Expr, options: InferOptionsInter
     const composite = terms[i].any(e => !(e instanceof FreeVar || e instanceof App));
     const part = composite
       ? terms[i]._infer({
-        max:       options.max - steps,
-        maxArgs:   options.maxArgs - (args.length),
-        maxSize:   options.maxSize,
-        skipNames: options.skipNames,
-      }, nargs + args.length)
+        max:     options.max - steps,
+        maxArgs: options.maxArgs - (args.length),
+        maxSize: options.maxSize,
+        names:   options.names.clone(),
+      })
       : { expr: terms[i], steps: 0, normal: true };
     steps += part.steps ?? 0;
     if (part.discard)
@@ -1724,10 +1728,6 @@ export function lambda2code (self: FreeVar, args: FreeVar[], body: Expr):
   code = preamble + code;
 
   return { code, env, arity: args.length, selfRef };
-}
-
-function nthvar (n: number): FreeVar {
-  return new FreeVar('abcdefgh'[n] ?? 'x' + n);
 }
 
 function wantArg (e: Expr) {

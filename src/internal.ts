@@ -1,5 +1,40 @@
 /* utility types */
 
+const alphabet = 'abcdefghijklmnopqrstuvwxyz';
+
+export class NameStream {
+  pos: number;
+  skip: Set<string>;
+  prefix: string;
+  latin: number;
+
+  constructor (options: { start?: number, skip?: Set<string>, prefix?: string, latin?: number } = {}) {
+    this.pos = options.start ?? 0;
+    this.skip = options.skip ?? new Set();
+    this.prefix = options.prefix ?? 'x';
+    this.latin = Math.min(options.latin ?? 8, alphabet.length);
+  }
+
+  next () {
+    while (true) {
+      const name = this.pos < this.latin
+        ? alphabet[this.pos]
+        : this.prefix + this.pos;
+      this.pos++;
+      if (!this.skip.has(name)) return name;
+    }
+  }
+
+  clone (): NameStream {
+    return new NameStream({
+      start:  this.pos,
+      skip:   this.skip,
+      latin:  this.latin,
+      prefix: this.prefix,
+    });
+  }
+}
+
 export class Tokenizer {
   /**
    *  Create a tokenizer that splits strings into tokens according to the given terms.
