@@ -302,14 +302,21 @@ describe('Expr.infer', () => {
     { normal: false, headNormal: true, arity: 1 },
     undefined,
     { max: 50, steps: [0, 50] }
-  )
+  );
 
   describeTerm(
     'SII(SII)',
     { normal: false, proper: false, headNormal: false },
     undefined,
     { max: 50, steps: [0, 50] }
-  )
+  );
+
+  describeTerm(
+    'Z=a->b->c->a c (b c); G=a->b->a; ZZG(G(ZZG))',
+    { normal: false, proper: false, headNormal: false },
+    undefined,
+    { max: 600, steps: [0, 600], maxArgs: 32 }
+  );
 
   /*
     // TODO
@@ -387,72 +394,86 @@ function describeTerm (
   options: { max?: number, maxArgs?: number, steps?: [number, number] } = {}
 ) {
   describe('handles ' + term, () => {
-    try {
-      // console.log('testing ' + term);
+    let result: Promise<{
+      runOptions: { max: number, maxArgs: number },
+      ski: SKI,
+      steps: TermInfo['steps'],
+      canon: TermInfo['expr'],
+      flags: Omit<TermInfo, 'steps' | 'expr'>
+    }> | undefined;
+    const getResult = () => {
+      if (!result) {
+        result = Promise.resolve().then(() => {
+          const runOptions = {
+            max:     options.max     ?? 100,
+            maxArgs: options.maxArgs ?? 32,
+          };
 
-      const runOptions = {
-        max:     options.max     ?? 100,
-        maxArgs: options.maxArgs ?? 32,
-      };
-
-      const ski = new SKI();
-      const found = ski.parse(term).infer(runOptions);
-
-      const { steps, expr: canon, ...flags } = found;
-
-      it('produces a step count (' + steps + ')', () => {
-        expect(steps).to.be.a('number');
-        const limits = options.steps;
-        if (limits)
-          expect(steps).to.be.within(limits[0], limits[1]);
-        expect(steps).to.be.within(0, runOptions.max);
-      });
-
-      it('produces logically consistent properties', () => {
-        expect(typeof flags.normal).to.equal('boolean');
-        expect(typeof flags.proper).to.equal('boolean');
-        if (flags.proper)
-          expect(flags.normal).to.equal(true, 'Proper implies normal');
-        if (typeof flags.arity === 'number')
-          expect(flags.headNormal).to.equal(true, 'Arity implies headNormal');
-      });
-
-      it('produces exactly expected properties', () => {
-        expect(flags).to.deep.include(expected, 'Term: ((' + term + ')), flags = ' + JSON.stringify(flags) + ' vs ' + JSON.stringify(expected) );
-      });
-
-      if (lambda || flags.normal) {
-        it('produces a canonical form ' + canon, () => {
-          expect(canon).to.be.an.instanceOf(SKI.classes.Expr);
-        });
-        it('is idempotent', () => {
-          const redo = canon!.infer({ max: 100 });
-          canon!.expect(redo.expr!);
-          // TODO expect(redo.steps).to.equal(0);
-        });
-        it('is back parseable', () => {
-          canon!.expect(ski.parse('' + canon));
+          const ski = new SKI();
+          const found = ski.parse(term).infer(runOptions);
+          const { steps, expr: canon, ...flags } = found;
+          return { runOptions, ski, steps, canon, flags };
         });
       }
+      return result;
+    };
 
-      if (lambda) {
-        it('produces exactly expected result ' + lambda, () => {
-          ski.parse(lambda).expect(canon!);
-        });
-      }
+    it('produces a step count', async () => {
+      const { runOptions, steps } = await getResult();
+      expect(steps).to.be.a('number');
+      const limits = options.steps;
+      if (limits)
+        expect(steps).to.be.within(limits[0], limits[1]);
+      expect(steps).to.be.within(0, runOptions.max);
+    });
 
-      if (!flags.normal) {
-        it('produces partial result', () => {
-          const expr = flags.partialExpr;
-          isInstanceOf(expr, Expr);
-          // TODO add more checks
-          if (flags.headNormal)
-            isInstanceOf(expr, Lambda);
-        })
-      }
-    } catch (err) {
-      it('doesn\'t die', () => {
-        throw err;
+    it('produces logically consistent properties', async () => {
+      const { flags } = await getResult();
+      expect(typeof flags.normal).to.equal('boolean');
+      expect(typeof flags.proper).to.equal('boolean');
+      if (flags.proper)
+        expect(flags.normal).to.equal(true, 'Proper implies normal');
+      if (typeof flags.arity === 'number')
+        expect(flags.headNormal).to.equal(true, 'Arity implies headNormal');
+    });
+
+    it('produces exactly expected properties', async () => {
+      const { flags } = await getResult();
+      expect(flags).to.deep.include(expected, 'Term: ((' + term + ')), flags = ' + JSON.stringify(flags) + ' vs ' + JSON.stringify(expected) );
+    });
+
+    if (lambda || expected.normal) {
+      it('produces a canonical form', async () => {
+        const { canon } = await getResult();
+        expect(canon).to.be.an.instanceOf(SKI.classes.Expr);
+      });
+      it('is idempotent', async () => {
+        const { canon } = await getResult();
+        const redo = canon!.infer({ max: 100 });
+        canon!.expect(redo.expr!);
+        // TODO expect(redo.steps).to.equal(0);
+      });
+      it('is back parseable', async () => {
+        const { ski, canon } = await getResult();
+        canon!.expect(ski.parse('' + canon));
+      });
+    }
+
+    if (lambda) {
+      it('produces exactly expected result', async () => {
+        const { ski, canon } = await getResult();
+        ski.parse(lambda).expect(canon!);
+      });
+    }
+
+    if (expected.normal === false) {
+      it('produces partial result', async () => {
+        const { flags } = await getResult();
+        const { partialExpr: expr, headNormal } = flags;
+        isInstanceOf(expr, Expr);
+        // TODO add more checks
+        if (headNormal)
+          isInstanceOf(expr, Lambda);
       });
     }
   });
