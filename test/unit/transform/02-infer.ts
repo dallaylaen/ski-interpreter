@@ -318,6 +318,13 @@ describe('Expr.infer', () => {
     { max: 600, steps: [0, 600], maxArgs: 32 }
   );
 
+  describeTerm(
+    'SSK(K(SSK)) // quine',
+    { normal: false, proper: false, headNormal: false },
+    undefined,
+    { max: 600, steps: [0, 600], maxArgs: 48 }
+  );
+
   /*
     // TODO
 
@@ -443,10 +450,6 @@ function describeTerm (
     });
 
     if (lambda || expected.normal) {
-      it('produces a canonical form', async () => {
-        const { canon } = await getResult();
-        expect(canon).to.be.an.instanceOf(SKI.classes.Expr);
-      });
       it('is idempotent', async () => {
         const { canon } = await getResult();
         const redo = canon!.infer({ max: 100 });
@@ -466,15 +469,21 @@ function describeTerm (
       });
     }
 
-    if (expected.normal === false) {
-      it('produces partial result', async () => {
-        const { flags } = await getResult();
-        const { partialExpr: expr, headNormal } = flags;
+    it('produces at least partial result', async () => {
+      const { flags, canon } = await getResult();
+      if (flags.normal) {
+        expect(flags.partialExpr).to.equal(undefined, 'normal => no partial');
+        expect(canon).to.be.instanceOf(Expr);
+      } else {
+        const {
+          partialExpr: expr,
+          headNormal
+        } = flags;
         isInstanceOf(expr, Expr);
         // TODO add more checks
         if (headNormal)
           isInstanceOf(expr, Lambda);
-      });
-    }
+      }
+    });
   });
 }
