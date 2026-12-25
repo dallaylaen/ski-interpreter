@@ -31,6 +31,11 @@ export const control = {
   stop:    prepareWrapper('stop'),
 };
 
+export const varScope = {
+  GLOBAL: ['GLOBAL'],
+  SAFE:   ['SAFE'], // a temporary variable that never leaves scope. name???
+};
+
 export type EvalOptions = {
   /** max number of reduction steps */
   max?: number,
@@ -1141,7 +1146,10 @@ export class FreeVar extends Named {
     return `${indent}FreeVar: ${this.name}[${this.id}]`;
   }
 
-  static global = ['global'];
+  /**
+   * 'Special' scope for global variables, also the default in the parser
+   */
+  static global = varScope.GLOBAL;
 }
 
 /**
@@ -1262,10 +1270,16 @@ export class Lambda extends Expr {
     if (!(arg instanceof FreeVar))
       throw new Error('Lambda argument must be a FreeVar');
 
-    // localize argument variable and bind it to oneself
-    const local = new FreeVar(arg.name, this);
-    this.arg = local;
-    this.impl = impl.subst(arg, local) ?? impl;
+    if (arg.scope === varScope.SAFE) {
+      this.arg = arg;
+      this.impl = impl;
+      this.arg.scope = this;
+    } else {
+      // localize argument variable and bind it to ourselves
+      const shielded = new FreeVar(arg.name, this);
+      this.arg = shielded;
+      this.impl = impl.subst(arg, shielded) ?? impl;
+    }
     this.arity = 1;
     this.size = impl.size + 1;
   }
