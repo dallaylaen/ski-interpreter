@@ -579,7 +579,16 @@ export abstract class Expr {
    * @return {Expr|null}
    */
   subst (search:Expr, replace:Expr): Expr|null {
-    return this === search ? replace : null;
+    return (this._subst([search, replace]) ?? { expr: null }).expr;
+  }
+
+  _subst (...pairs: [search: Expr, replace: Expr][]): { expr: Expr, first: number } | null {
+    // move backward so that added pairs override past pairs
+    for (let i = pairs.length; i-- > 0; ) {
+      if (this === pairs[i][0])
+        return { expr: pairs[i][1], first: i };
+    }
+    return null;
   }
 
   /**
@@ -970,11 +979,16 @@ export class App extends Expr {
     return aValue;
   }
 
-  subst (search: Expr, replace:Expr): Expr | null {
-    const fun = this.fun.subst(search, replace);
-    const arg = this.arg.subst(search, replace);
+  _subst (...pairs: ([Expr, Expr])[]) {
+    const fun = this.fun._subst(...pairs);
+    const arg = this.arg._subst(...pairs);
 
-    return (fun || arg) ? (fun ?? this.fun).apply(arg ?? this.arg) : null;
+    return (fun || arg)
+      ? {
+        expr:  (fun?.expr ?? this.fun).apply(arg?.expr ?? this.arg),
+        first: Math.min((fun?.first ?? Infinity), (arg?.first ?? Infinity)),
+      }
+      : null;
   }
 
   /**
@@ -1126,9 +1140,14 @@ export class FreeVar extends Named {
     return this.name === other.name && this.scope === other.scope;
   }
 
-  subst (search: Expr, replace: Expr): Expr | null {
-    if (search instanceof FreeVar && search.name === this.name && search.scope === this.scope)
-      return replace;
+  _subst (...pairs: ([Expr, Expr])[]) {
+    for (let i = pairs.length; i-- > 0; ) {
+      const search = pairs[i][0];
+      if (search instanceof FreeVar
+        && this.name === search.name
+        && search.scope === this.scope)
+        return { expr: pairs[i][1], first: i };
+    }
     return null;
   }
 
@@ -1313,11 +1332,12 @@ export class Lambda extends Expr {
     return iValue ?? value;
   }
 
-  subst (search: Expr, replace:Expr): Expr | null {
-    if (search === this.arg)
-      return null;
-    const change = this.impl.subst(search, replace);
-    return change ? new Lambda(this.arg, change) : null;
+  _subst (...pairs: ([Expr, Expr])[]) {
+    const safeArg = new FreeVar(this.arg.name, varScope.SAFE);
+    const maybe = this.impl._subst(...pairs, [this.arg, safeArg]);
+    return maybe && maybe.first < pairs.length
+      ? { expr: new Lambda(safeArg, maybe.expr), first: maybe.first }
+      : null;
   }
 
   equals (other: Expr): boolean {
@@ -1489,10 +1509,12 @@ export class Alias extends Named {
     return iValue ?? value;
   }
 
-  subst (search: Expr, replace: Expr): Expr | null {
-    if (this === search)
-      return replace;
-    return this.impl.subst(search, replace);
+  _subst (...pairs: ([Expr, Expr])[]) {
+    for (let i = pairs.length; i-- > 0; ) {
+      if (pairs[i][0] === this)
+        return { expr: pairs[i][1], first: i };
+    }
+    return this.impl._subst(...pairs);
   }
 
   // DO NOT REMOVE TYPE or tsc chokes with
