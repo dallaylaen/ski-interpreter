@@ -852,9 +852,14 @@ function parseTarget (src) {
   if (colonIdx === -1) {
     // plain expression
     const placeholder = new SKI.classes.FreeVar(src);
+    const expr = ski.parse(src);
+    const guess = expr.infer(runOptions);
+    if (!guess.expr)
+      throw new Error(`--target: failed to deduce normal form for term: '${src}'`);
     return {
       placeholder,
-      conditions: [[placeholder, ski.parse(src)]],
+      conditions: [[placeholder, expr]],
+      match:      (term, props) => props.expr && guess.expr.equals(props.expr),
     };
   }
 
@@ -878,7 +883,13 @@ function parseTarget (src) {
     return [ski.parse(sides[0], { env } ), ski.parse(sides[1], { env })];
   });
 
-  return { placeholder, conditions };
+  const match = (expr, props) => conditions.every(([left, right]) => {
+    const l = (left.subst(placeholder, expr) ?? left).infer(runOptions);
+    const r = (right.subst(placeholder, expr) ?? right).infer(runOptions);
+    return l.expr && r.expr && l.expr.equals(r.expr);
+  });
+
+  return { placeholder, conditions, match };
 }
 
 function searchExpression (termStrs, targetSrcs, options) {
@@ -973,11 +984,7 @@ function searchCallback (targets, options) {
     // backwards so can splice
     const out = [];
     for (let i = targets.length; i-- > 0; ) {
-      if (targets[i].conditions.every(([left, right]) => {
-        const l = (left.subst(targets[i].placeholder, term) ?? left).infer(runOptions);
-        const r = (right.subst(targets[i].placeholder, term) ?? right).infer(runOptions);
-        return l.expr && r.expr && l.expr.equals(r.expr);
-      }))
+      if (targets[i].match(term, props))
         out.push(...targets.splice(i, 1));
     }
     return {
