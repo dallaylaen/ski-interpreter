@@ -6,7 +6,7 @@
 
 'use strict';
 
-const { SKI } = require('../lib/ski-interpreter.cjs');
+const { SKI } = require('../lib/cjs/index.js');
 // SKI is the only export and contains other goodies as subkeys
 
 const [node, path, src] = process.argv;

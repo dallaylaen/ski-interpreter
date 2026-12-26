@@ -18,7 +18,7 @@
 
 const fs = require('node:fs/promises');
 const { performance } = require('perf_hooks');
-const { SKI } = require('../lib/ski-interpreter.cjs');
+const { SKI } = require('../lib/cjs/index.js');
 
 const [_node, _script, action, file] = process.argv;
 

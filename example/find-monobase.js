@@ -16,7 +16,7 @@
  * Progress indicators are emitted in the meantime.
  */
 
-const { SKI } = require('../lib/ski-interpreter.cjs');
+const { SKI } = require('../lib/cjs/index.js');
 
 const ski = new SKI();
 
