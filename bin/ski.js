@@ -494,11 +494,42 @@ function inferExpression (expression) {
 function displayInfer (guess) {
   if (guess.expr)
     console.log(guess.expr.format(format));
+  if (quiet)
+    return;
 
-  for (const key of ['normal', 'proper', 'arity', 'regular', 'discard', 'duplicate', 'steps']) {
-    if (guess[key] !== undefined && !quiet)
-      console.log(`// ${key}: ${guess[key]}`);
-  }
+  console.log('// steps: ' + guess.steps);
+  console.log('// normal: ' + guess.normal);
+
+  if (!guess.headNormal)
+    return;
+
+  const args = [];
+  for (let lam = guess.partialExpr ?? guess.expr; lam instanceof SKI.classes.Lambda; lam = lam.impl)
+    args.push(lam.arg + '');
+
+  if (!guess.normal)
+    console.log('// head-normal: true');
+  console.log('// proper: ' + (guess.proper ?? false));
+  console.log('// regular: ' + (guess.headIndex === 0));
+  console.log('// arity: ' + guess.arity);
+  console.log(`// head: ${guess.headIndex + 1}/${args[guess.headIndex]} `
+     + (guess.headArity ? `(... ${guess.headArity} arguments)` : ''));
+  console.log(`// discard: ${guess.discard}`);
+  console.log(`// duplicate: ${guess.duplicate}`);
+
+  if (!guess.normal)
+    return;
+
+  if (!guess.duplicate)
+    console.log(`// ${guess.discard ? 'affine' : 'linear'}: true`);
+  const usage = (name, times, isFun) => {
+    const modifier = times > 1 ? `[${times}]` : '';
+    const prefix = times <= 0 ? '-' : (isFun ? '*' : '');
+    return prefix + name + modifier;
+  };
+
+  console.log('// argument usage: '
+      + args.map((s, i) => usage(s, guess.argUsage[i], guess.callable.has(i))).join(', '));
 }
 
 async function questShow (id, file, showCases) {
