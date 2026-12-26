@@ -19,6 +19,8 @@ const defines = [];
 const includes = [];
 const engineOptions = {};
 const toSKIOptions = {};
+const extractSrc = [];
+const extract = [];
 /** @type {InstanceType<typeof SKI>} */
 let ski;
 
@@ -52,6 +54,8 @@ program
   })
   .option('--declare', 'Prepend used terms declarations to calculation result',
     () => { declare = true; })
+  .option('--extract <string>', 'Extract specified term(s) when outputting expressions (may be repeated)',
+    (val) => { extractSrc.push(val); })
   .option('-d, --define <name=expr>', 'Define a global alias (may be repeated)',
     (val) => { defines.push(val); })
   .option('-i, --include <file>', 'Load a file with definitions (may be repeated)', (val) => {
@@ -210,6 +214,7 @@ program
     ski = new SKI(engineOptions);
     applyIncludes(ski);
     applyDefines(ski);
+    applyExtract(ski);
   })
   .parse(process.argv);
 
@@ -389,6 +394,16 @@ function applyDefines (ski) {
   }
 }
 
+function applyExtract (ski) {
+  for (const src of extractSrc) {
+    const expr = ski.parse(src);
+    const guess = expr.infer(runOptions);
+    if (!guess.expr)
+      throw new Error('--extract: failed to calculate normal form for expression: ' + src);
+    extract.push({ expr, canon: guess.expr });
+  }
+}
+
 function evaluateExpression (expression) {
   processLine(expression, ski, err => {
     if (err)
@@ -493,7 +508,7 @@ function inferExpression (expression) {
  */
 function displayInfer (guess) {
   if (guess.expr)
-    console.log(guess.expr.format(format));
+    console.log(formatExpr(guess.expr));
   if (quiet)
     return;
 
@@ -1103,6 +1118,18 @@ function toInt (comment) {
 }
 
 function formatExpr (expr) {
+  if (extract.length) {
+    expr = expr.traverse(term => {
+      const guess = term.infer(runOptions);
+      if (!guess.expr)
+        return;
+      for (const sub of extract) {
+        if (sub.canon.equals(guess.expr))
+          return sub.expr;
+      }
+    }) ?? expr;
+  }
+
   return declare
     ? expr.declare({ ...format, inventory: ski.getTerms() })
     : expr.format(format);
