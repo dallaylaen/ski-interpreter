@@ -119,9 +119,9 @@ program
     const e2 = ski.parse(expr2);
     const res = SKI.extras.equiv(e1, e2, runOptions);
     if (res.equal)
-      console.log('Both expressions are equivalent to ' + res.canonical[0].format(format));
+      console.log('Both expressions are equivalent to ' + formatExpr(res.canonical[0]));
     else
-      console.log(`Expressions differ:\n${res.canonical[0].format(format)}\n vs \n${res.canonical[1].format(format)}`);
+      console.log(`Expressions differ:\n${formatExpr(res.canonical[0])}\n vs \n${formatExpr(res.canonical[1])}`);
 
     console.log(`// ${res.steps} step(s)`);
     process.exit(res.equal ? 0 : 1);
@@ -446,7 +446,7 @@ function processLine (source, ski, onErr) {
     if (verbose) {
       for (const next of expr.walk(runOptions)) {
         if (state)
-          console.log(state.expr.format(format) + ';');
+          console.log(formatExpr(state.expr) + ';');
         if (next)
           state = next;
       }
@@ -746,7 +746,7 @@ async function questAttempt (id, terms, file) {
     if (!d.pass && d.reason)
       line += `: ${d.reason}`;
     if (!d.pass && d.found && d.expected)
-      line += `\n      found:    ${d.found.format(format)}\n      expected: ${d.expected.format(format)}`;
+      line += `\n      found:    ${formatExpr(d.found)}\n      expected: ${formatExpr(d.expected)}`;
     console.log(line);
   }
 
@@ -944,6 +944,8 @@ function searchExpression (termStrs, targetSrcs, options) {
       tries:            options.maxTries,
       depth:            options.maxDepth,
       maxArgs:          runOptions.maxArgs,
+      max:              runOptions.max,
+      maxSize:          runOptions.maxSize,
       progressInterval: 10,
       weights:          options.weights ?? {},
     },
