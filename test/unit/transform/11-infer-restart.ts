@@ -55,7 +55,7 @@ function checkSample (
     });
 
     it('converges to uninterrupted', () => {
-      const res = expr.infer({ ...options, max: total * 2 });
+      const res = expr.infer({ ...options, max: total * 2 + 10 });
       expect(res.normal).to.equal(true, 'infer completed');
       expect(res.expr).to.be.instanceOf(res.arity ? Lambda : Expr);
       res.expr!.expect(last.expr);

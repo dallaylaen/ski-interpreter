@@ -454,7 +454,7 @@ function describeTerm (
         const { canon } = await getResult();
         const redo = canon!.infer({ max: 100 });
         canon!.expect(redo.expr!);
-        // TODO expect(redo.steps).to.equal(0);
+        expect(redo.steps).to.equal(0);
       });
       it('is back parseable', async () => {
         const { ski, canon } = await getResult();
