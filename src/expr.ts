@@ -464,16 +464,28 @@ export abstract class Expr {
   }
 
   /**
-   *  Try to empirically find an equivalent lambda term for the expression,
-   *       returning also the term's arity and some other properties.
+   *  Empirically estimate term's properties by computing an equivalent
+   *  canonical lambda expression.
    *
-   *       This is used internally when declaring a Primitive / Alias term,
-   *       unless {canonize: false} is used.
+   *  Such expression is only allowed to contain variables,
+   *  lambda abstractions, and applications that start with a variable
+   *  (i.e. is in beta-normal form).
    *
-   *       As of current it only recognizes terms that have a normal form,
-   *       perhaps after adding some variables. This may change in the future.
+   *  Upon successful operation, an object containing `normal: true` and
+   *  `expr: Expr`, as well as other properties such as `arity`, is returned.
    *
-   *       Use extras.toLambda() if you want to get a lambda term in any case.
+   *  Otherwise, field `partialExpr: Expr` contains a partially computed
+   *  equivalent term so that inference can be restarted.
+   *
+   *  A `headNormal: boolean` flag indicates at least a head-normal form
+   *  was reached, but full normal form was not achieved.
+   *
+   *  This method is used internally to compute properties of
+   *  named terms such as {@link Alias} or {@link Primitive}.
+   *
+   *  See {@link TermInfo} for the detailed description of returned properties.
+   *
+   *  See also {@link extras.toLambda}.
    *
    * @sealed
    * @param {{max?: number, maxArgs?: number}} options
@@ -498,7 +510,6 @@ export abstract class Expr {
       names:   new NameStream({ skip: skipNames }),
     });
     return { ...info, steps: (info.steps ?? 0) + (options.steps ?? 0) };
-    // TODO maybe traverse() if no normal form was found
   }
 
   /**
@@ -1179,7 +1190,7 @@ export class FreeVar extends Named {
  *  A named term with a rewriting rule implemented in JavaScript/TypeScript.
  *
  *  'impl' is a function with the signature Expr => Expr => ... => Expr
- *  (see typedef Invocation).
+ *  (see {@link Invocation}).
  *
  *  Note that as of current something like a=>b=>b(a) is not possible,
  *  use full form instead: a=>b=>b.apply(a).
@@ -1203,6 +1214,23 @@ export class Primitive extends Named {
   }
 }
 
+/**
+ *  A pure term defined by a reduction rule, reducing in one step.
+ *  May contain references to other terms, or even self-references.
+ *
+ *  Upon construction, a reduction function is compiled into JavaScript
+ *  and saved in the `invoke` property.
+ *
+ *  @example
+ *  ```
+ *  T x y = y x
+ *  ```
+ *
+ *  @example
+ *  ```
+ *  Y f = f (Y f)
+ *  ```
+ */
 export class Atomic extends Primitive {
   args: FreeVar[];
   body: Expr;
