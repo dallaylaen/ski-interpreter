@@ -47,7 +47,7 @@
     "bundle:quest": "npx esbuild --bundle --minify --sourcemap --format=iife ./site-src/index-quest.js --outfile=docs/build/js/ski-quest.min.js",
     "bundle": "npm run bundle:cjs && npm run bundle:esm && npm run bundle:web && npm run bundle:site && npm run bundle:quest",
     "check": "npm run lint && npm run test",
-    "build": "npm run clean && npm run check && npm run bundle && npm run tsdoc && npm run test:int",
+    "build": "npm run lint && npm run clean && npm run test && npm run bundle && npm run tsdoc && npm run test:int",
     "prepack": "npm run build"
   },
   "files": [
