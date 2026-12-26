@@ -951,7 +951,7 @@ function searchExpression (termStrs, targetSrcs, options) {
   );
   const t0 = Date.now();
   let lastTick = t0;
-  const elapsed = () => (Date.now() - t0) / 1000;
+  const elapsed = () => ((Date.now() - t0) / 1000).toFixed(2);
 
   // TODO make global
   const istty = verbose && process.stdout.isTTY;
@@ -975,12 +975,12 @@ function searchExpression (termStrs, targetSrcs, options) {
       }
     }
     if (progress.stop && !quiet)
-      output(`// [${progress.gen}] ${progress.probed}/${progress.total} in ${elapsed()}\n`);
+      output(`// [${progress.gen}] ${progress.probed}/${progress.total} in ${elapsed()}s\n`);
     if (!verbose)
       continue;
     const t1 = Date.now();
     if (t1 - lastTick > 300 || progress.newGen) {
-      output(`// [${progress.gen}] ${progress.probed}/${progress.total} in ${elapsed()}`);
+      output(`// [${progress.gen}] ${progress.probed}/${progress.total} in ${elapsed()}s`);
       lastTick = t1;
     }
   }
@@ -1120,6 +1120,8 @@ function toInt (comment) {
 function formatExpr (expr) {
   if (extract.length) {
     expr = expr.traverse(term => {
+      if (term instanceof SKI.classes.Alias && !term.inline)
+        return SKI.control.prune();
       const guess = term.infer(runOptions);
       if (!guess.expr)
         return;
