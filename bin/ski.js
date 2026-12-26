@@ -899,6 +899,7 @@ function searchExpression (termStrs, targetSrcs, options) {
     terms = rest;
   }
 
+  // ensure unique placeholders
   const seenNames = new Set();
   for (const t of targets) {
     const name = t.placeholder + '';
@@ -910,24 +911,6 @@ function searchExpression (termStrs, targetSrcs, options) {
   }
 
   const seed = terms.map(s => ski.parse(s));
-  const pending = new Set(targets);
-
-  // overridden below in verbose mode to avoid clobbering the in-progress line
-  let printFound = (text) => console.log(text);
-
-  const handleResult = (result) => {
-    if (options.enumerate) {
-      if (result.found)
-        printFound(formatExpr(result.expr));
-      return false;
-    }
-
-    for (const target of result.found || []) {
-      if (pending.delete(target))
-        printFound(`${target.placeholder} = ${formatExpr(result.expr)};`);
-    }
-    return pending.size === 0;
-  };
 
   const gen = SKI.extras.search(
     seed,
@@ -937,110 +920,71 @@ function searchExpression (termStrs, targetSrcs, options) {
       maxArgs:          runOptions.maxArgs,
       progressInterval: 10,
       weights:          options.weights ?? {},
-      noskip:           options.enumerate,
     },
-    searchCallback(targets, options.enumerate)
+    searchCallback(targets, options)
   );
   const t0 = Date.now();
+  let lastTick = t0;
+  const elapsed = () => (Date.now() - t0) / 1000;
 
-  if (verbose) {
-    const istty = process.stdout.isTTY;
-    const readline = istty
-      ? require('node:readline')
-      : {
-        clearLine: () => {
-        },
-        cursorTo: () => {
-        }
-      };
+  // TODO make global
+  const istty = verbose && process.stdout.isTTY;
+  const readline = istty ? require('readline') : null;
 
-    const printProgress = (text) => {
+  const output = istty
+    ? text => {
       readline.clearLine(process.stdout, 0);
       readline.cursorTo(process.stdout, 0);
-      process.stdout.write(text + (istty ? '' : '\n'));
+      process.stdout.write(text);
     }
+    : text => console.log(text.replace(/\n+$/s, ''));
 
-    // found-target messages are permanent output, so always clear any
-    // in-progress line first and terminate with a newline
-    printFound = (text) => {
-      readline.clearLine(process.stdout, 0);
-      readline.cursorTo(process.stdout, 0);
-      process.stdout.write(text + '\n');
-    }
-
-    const elapsed = () => ((Date.now() - t0) / 1000).toFixed(2);
-
-    const complete = (value) => {
-      clearInterval(bar);
-      if (options.enumerate) {
-        printProgress(`// Enumeration complete: [${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
-        process.exitCode = 0;
-      } else if (pending.size === 0) {
-        printProgress(`// All targets satisfied: [${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
-        process.exitCode = 0;
-      } else {
-        printProgress(`// Not satisfied: ${[...pending].map(t => t.placeholder).join(', ')}: `
-          + `[${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s\n`);
-        process.exitCode = 1;
-      }
-    };
-
-    let tick = true;
-    const bar = setInterval(() => {
-      tick = true;
-    }, 300);
-
-    const step = () => {
-      const { value } = gen.next();
-      if (handleResult(value)) {
-        gen.return();
-        complete(value);
-        return;
-      }
-      if (value.stop) {
-        complete(value);
-        return;
-      }
-      if (tick || value?.newGen) {
-        printProgress(`// Progress: [${value.gen}] ${value.probed}/${value.total} in ${elapsed()}s`);
-        tick = false;
-      }
-      setImmediate(step);
-    }
-
-    step();
-  } else {
-    for (const result of gen) {
-      if (handleResult(result)) {
-        process.exitCode = 0;
-        return;
+  for (const progress of gen) {
+    if (progress.found) {
+      if (options.enumerate)
+        output(formatExpr(progress.expr) + (progress.found.expr ? ' /* ' + formatExpr(progress.found.expr) + ' */' : '') + ';\n');
+      else {
+        for (const target of progress.found)
+          output(target.placeholder + '=' + formatExpr(progress.expr) + '\n');
       }
     }
-
-    if (options.enumerate)
-      return;
-
-    console.log(`// Not satisfied: ${[...pending].map(t => t.placeholder).join(', ')}`);
-    process.exitCode = 1;
+    if (progress.stop && !quiet)
+      output(`// [${progress.gen}] ${progress.probed}/${progress.total} in ${elapsed()}\n`);
+    if (!verbose)
+      continue;
+    const t1 = Date.now();
+    if (t1 - lastTick > 300 || progress.newGen) {
+      output(`// [${progress.gen}] ${progress.probed}/${progress.total} in ${elapsed()}`);
+      lastTick = t1;
+    }
   }
+
+  for (const entry of targets)
+    output(`// Not satisfied: ${entry.placeholder}\n`);
+
+  process.exit(targets.length ? 1 : 0);
 }
 
-function searchCallback (targets, enumerate) {
-  return (term, props) => {
-    if (enumerate) {
-      if (!props.expr)
-        return { found: true, offset: -1 };
-      return { found: true };
-    }
-    if (!props.expr)
-      return { offset: -1 };
+function searchCallback (targets, options) {
+  if (options.enumerate)
+    return (term, props) => ({ found: props, offset: props.normal ? 0 : -1 });
 
-    const found = targets.filter(target => target.conditions.every(([left, right]) => {
-      const l = (left.subst(target.placeholder, term) ?? left).infer(runOptions);
-      const r = (right.subst(target.placeholder, term) ?? right).infer(runOptions);
-      return l.expr && r.expr && l.expr.equals(r.expr);
-    }));
-    return found.length ? { found } : undefined;
+  return (term, props) => {
+    // backwards so can splice
+    const out = [];
+    for (let i = targets.length; i-- > 0; ) {
+      if (targets[i].conditions.every(([left, right]) => {
+        const l = (left.subst(targets[i].placeholder, term) ?? left).infer(runOptions);
+        const r = (right.subst(targets[i].placeholder, term) ?? right).infer(runOptions);
+        return l.expr && r.expr && l.expr.equals(r.expr);
+      }))
+        out.push(...targets.splice(i, 1));
+    }
+    return {
+      ...(out.length ? { found: out } : {}),
+      ...(targets.length ? {} : { stop: true }),
+      offset: props.normal ? 0 : -1,
+    };
   };
 }
 

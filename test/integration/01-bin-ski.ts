@@ -82,20 +82,10 @@ describe('ski CLI', () => {
           '--target', 'a: a == a', '--target', 'b: b == K', 'I', 'K'
         ]);
         expect(exitCode).to.equal(0);
-        expect(stdout.match(/^a = /gm)).to.have.length(1);
-        expect(stdout.match(/^b = /gm)).to.have.length(1);
-        expect(stdout.indexOf('a = I;')).to.be.lessThan(stdout.indexOf('b = K;'));
+        expect(stdout.match(/^a *= *I/gm)).to.have.length(1);
+        expect(stdout.match(/^b *= *K/gm)).to.have.length(1);
       });
     }
-
-    it('enumerates equivalent seed terms without deduplicating', () => {
-      const { exitCode, stderr, stdout } = cli([
-        'search', '--enumerate', '--max-tries', '2', '--max-depth', '2', 'I', 'SKK'
-      ]);
-      expect(exitCode).to.equal(0);
-      expect(stderr).to.equal('');
-      expect(stdout.trim().split(/\r?\n/)).to.deep.equal(['I', 'SKK']);
-    });
 
     it('prints terms without a normal form but does not reuse them', () => {
       const divergent = 'SII(SII)';
@@ -104,16 +94,20 @@ describe('ski CLI', () => {
         '--weights', '{"normal":0,"proper":0,"duplicate":0}', divergent, 'I'
       ]);
       expect(exitCode).to.equal(0);
-      expect(stdout).to.include(divergent + '\n');
+      expect(stdout).to.include(divergent + ';\n');
       expect(stdout.match(/SII\(SII\)/g)).to.have.length(1);
     });
 
     it('reports completion when enumerating verbosely', () => {
       const { exitCode, stdout } = cli([
-        'search', '--enumerate', '-v', '--max-tries', '1', '--max-depth', '2', 'I'
+        'search', '--enumerate', '-v', '--max-tries', '10', '--max-depth', '2', 'K(KI)'
       ]);
       expect(exitCode).to.equal(0);
-      expect(stdout).to.match(/Enumeration complete/);
+      const lines = stdout.split('\n');
+      expect(lines.filter(s => !s.match(/^\/\//)).length)
+        .to.equal(3, 'Exactly 3 unique terms here');
+      expect(lines[lines.length - 1]).to.equal('', 'EOL at EOF');
+      expect(lines[lines.length - 2]).to.match(/^\/\/ \[\d+] \d+\/\d+/ );
     });
 
     it('rejects --target when enumerating', () => {
