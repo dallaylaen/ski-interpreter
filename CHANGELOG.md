@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] 2026-12-27
+
+### BREAKING CHANGES
+
+* `TermInfo`: `regular` is deprecated, use `headIndex === 0` instead.
+* `TermInfo`: `skip`/`dup` is deprecated, use `argUsage` instead.
+
+### Added
+
+* `ski.js` accepts `--extract <term>` for all commands to replace equivalent subtrees with a known term.
+* `ski.js search --enumerate` prints generated terms without matching a target.
+* `infer()` gets new `partialExpr?: Expr` field and can be restarted by calling infer() again on that expression.
+* `infer()`/`TermInfo` gets new fields: `headNormal`, `headIndex`, `headArity`, `argUsage: number[]`, and `callable: Set<number>`.
+* `ski.js infer` gets updated report format.
+
+### Fixed
+
+* Substitutions inside nested lambda bodies caused exponential CPU usage.
+* Somewhat improved the documentation.
+
 ## [3.2.1] 2026-12-15
 
 ### Fixed
@@ -39,7 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [3.1.2] 2026-12-06
 
 ### Fixed
-* reinstate `types` entry in hope of restoring the TS badge on npm 
+* reinstate `types` entry in hope of restoring the TS badge on npm
 
 ## [3.1.1] 2026-12-06
 
@@ -85,7 +105,7 @@ Multiple search targets may be specified.
 
 * make `SKI.extras.toSKI()` produce only `S` and `K` by default, add `{ identity: true }` option
   to include `I` in the output
-* quest: `{caps: { affine: true }}` now only requires the whole solution to be affine 
+* quest: `{caps: { affine: true }}` now only requires the whole solution to be affine
   (and have a normal form), subterms may be duplicating as long as they get eliminated.
   E.g. `SK` is affine despite `S`, `SII` is not.
 
@@ -105,7 +125,7 @@ Multiple search targets may be specified.
 * `Expr.diff()` dropped, use `expr.diag()` and an external diff/LCS implementation instead.
 * `SKI.extras.toposort()` dropped, replacement pending.
 * class `Native` renamed to `Primitive`.
-* `SKI.native = {S, K, I, ...}` renamed to `SKI.builtin = {S, K, I, ...}`. `SKI.X` shortcuts remain. 
+* `SKI.native = {S, K, I, ...}` renamed to `SKI.builtin = {S, K, I, ...}`. `SKI.X` shortcuts remain.
 * Rename type `ParserOptions` to `EngineOptions`
 * `EngineOptions` now extends `ParseOptions`; `numbers`, `lambdas`, `atomic`, `experimental`,
   `annotate`, and `addContext` are all configurable per `parse()`/`parseLine()` call
@@ -119,14 +139,14 @@ Multiple search targets may be specified.
   and returns them as an array of named terms, without adding them to the interpreter.
 * `bin/ski.js`: `-i, --include <file>` now loads semicolon-separated term definitions from a file.
   See `examples/include.ski` for an example.
-* `@atomic <name> = x -> ...` annotation declares a serializable named which 
-  reduces in one step and whose implementation is compiled directly into a 
+* `@atomic <name> = x -> ...` annotation declares a serializable named which
+  reduces in one step and whose implementation is compiled directly into a
   native JS function (#18).
   Must be allowed explicitly via `{ atomic: true }` or `{ experimental: true }`.
-* `Atomic` class implementing said terms. 
+* `Atomic` class implementing said terms.
 * `@inline <name> = ...` annotation directly declares an inline alias, i.e. such that
-  it always behaves exactly like its content. 
-  Currently also requires `{ experimental: true }`. 
+  it always behaves exactly like its content.
+  Currently also requires `{ experimental: true }`.
 * `bin/ski.js`: `-x, --experimental` flag enables experimental, possibly unstable syntax.
 
 ### Changed
@@ -306,7 +326,7 @@ which may now be multiple.
 * Added a self-hosted [combinator cheat-sheet page](https://dallaylaen.github.io/ski-interpreter/combinator-birds.html) (#29).
 
 ### Changed
-* `bin/ski.js search` output is now parseable (metadata commented out) 
+* `bin/ski.js search` output is now parseable (metadata commented out)
 * Better Collatz conjecture in examples (thx @Darkwing3125) fixes #28
 
 ### Fixed
@@ -370,7 +390,7 @@ to catch e.g. `CK(WWW)` (never terminates but eqivalent to I).
 
 ### Added
 
-- `SKI.extras.checkFormatOptions` that returns { value: FormatOptions } 
+- `SKI.extras.checkFormatOptions` that returns { value: FormatOptions }
 or { error: object } for validating format options.
 - Rendered documentation at https://dallaylaen.github.io/ski-interpreter/man
 
@@ -383,7 +403,7 @@ for good, seems like overkill here.
 
 ### Added
 
-- Quest cases now support `{ canonize: { max: number } }` option 
+- Quest cases now support `{ canonize: { max: number } }` option
 to canonize terms before comparing.
 This was added to cut off excessive `I(I(I(...)))`
 in non-normalizable solutions.
@@ -410,7 +430,7 @@ in non-normalizable solutions.
 ### Fixed
 
 - renames `ski-interpreter.esm.js` -> `ski-interpreter.mjs`
-and fixed types location in package.json 
+and fixed types location in package.json
 because ESM was not recognizing the package correctly.
 
 ## [2.6.0] - 2026-03-28
