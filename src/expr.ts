@@ -538,7 +538,11 @@ export abstract class Expr {
       // if !final, still append more args, e.g. CK(WWW) is a->a, not CK(omega)
       const push = new FreeVar(options.names.next());
       probe.push(push);
+      // recovering from an interrupted/unfinished inference
+      const freeStep = expr instanceof Lambda;
       expr = expr.apply(push);
+      if (freeStep)
+        expr = expr.step().expr;
     }
 
     // no luck
