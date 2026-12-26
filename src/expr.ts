@@ -22,7 +22,7 @@ const ORDER: Record<string, 'LI' | 'LO'> = {
 };
 
 /**
- *  Control primitives for fold() and traverse() methods.
+ *  Control primitives for {@link Expr.fold | fold()} and {@link Expr.traverse | traverse()} methods.
  */
 export const control = {
   descend: prepareWrapper('descend'),
@@ -60,7 +60,7 @@ type InferOptionsInternal = {
 export type EvalResult = {
   /** the computed expression */
   expr: Expr,
-  /** how many steps the computation took (+ `EvalOptions.steps` baseline if given) */
+  /** how many steps the computation took (+ {@link EvalOptions.steps} baseline if given) */
   steps: number,
   /** whether the computed expression differs from the initial one */
   changed: boolean,
@@ -70,23 +70,24 @@ export type EvalResult = {
 
 /**
  *   A type representing properties of a term.
- *   See also `infer()`.
+ *   See also {@link Expr.infer | infer()}.
  */
 export type TermInfo = {
   // TODO split into "normal: false", "headNormal: true", and "normal: true" subtypes
   /** whether a normal form was reached during term examination.
-   *  `normal: true` implies `partialExpr` is omitted, `expr` is present,
+   *  {@link TermInfo.normal | normal} = true implies {@link TermInfo.partialExpr | partialExpr} is omitted,
+   *  {@link TermInfo.expr | expr} is present,
    *  and all other fields are defined,
    *  except for empty sets which will still be skipped.
    */
   normal: boolean,
   /** canonical irreducible form containing only variables, applications,
    *  and lambda abstractions.
-   *  Implies normal: true
+   *  Implies {@link TermInfo.normal | normal} = true.
    */
   expr?: Expr,
   /** The canonical form computation so far, in case it wasn't finished.
-   *  Implies normal: false.
+   *  Implies {@link TermInfo.normal | normal} = false.
    */
   partialExpr?: Expr,
   /**
@@ -98,18 +99,18 @@ export type TermInfo = {
   headNormal?: boolean,
   /**
    *  true iff the term is an application of its arguments and nothing else.
-   *  implies `normal: true`.
+   *  implies {@link TermInfo.normal | normal} = true.
    */
   proper?: boolean,
   /**
    *  Whether the head-normal form starts with the first argument.
    *
    *  Note that some definitions of regularity may include the term being
-   *  proper and/or not using the first argument elsewhere.
-   *  Test for `proper: true` and `argUsage[0] === 1` explicitly if you are
+   *  {@link TermInfo.proper | proper} and/or not using the first argument elsewhere.
+   *  Test for {@link TermInfo.proper | proper} = true and {@link TermInfo.argUsage | argUsage}[0] === 1 explicitly if you are
    *  using such stricter definition.
    *
-   *  @deprecated. Please use `headIndex === 0` instead.
+   *  @deprecated. Please use {@link TermInfo.headIndex | headIndex} === 0 instead.
    */
   regular?: boolean,
   /**
@@ -120,25 +121,25 @@ export type TermInfo = {
   /**
    *  The index of the first argument that appears in the head position,
    *  or -1 if it's a free variable (i.e. not bound by canonical term).
-   *  Implies `headNormal: true`.
+   *  Implies {@link TermInfo.headNormal | headNormal} = true.
    */
   headIndex?: number,
   /**
    *  The number of arguments following the head variable, if head-normal form
    *  was reached.
-   *  Implies `headNormal: true`.
+   *  Implies {@link TermInfo.headNormal | headNormal} = true.
    */
   headArity?: number,
   /**
    *   The number of times each argument (0-indexed) appears in the canonical form.
-   *   Implies 'normal'.
-   *   The size of the array equals `arity`.
+   *   Implies {@link TermInfo.normal | normal}.
+   *   The size of the array equals {@link TermInfo.arity | arity}.
    */
   argUsage?: number[],
   /**
    *   Indices of arguments (starting from 0) which end up on the left-hand side
    *   of an application at least once.
-   *   Implies 'normal'.
+   *   Implies {@link TermInfo.normal | normal}.
    */
   callable?: Set<number>,
   /**
@@ -152,15 +153,15 @@ export type TermInfo = {
   /**
    *   @deprecated
    *   Indices of direct arguments that are discarded, starting from 0.
-   *   Not included if empty; nonempty implies discard.
-   *   Please use `argUsage` instead.
+   *   Not included if empty; nonempty implies {@link TermInfo.discard | discard}.
+   *   Please use {@link TermInfo.argUsage | argUsage} instead.
    */
   skip?: Set<number>,
   /**
    *   @deprecated
    *   Indices of direct arguments that are duplicated, starting from 0.
-   *   Not included if empty; nonempty implies duplicate.
-   *   Please use `argUsage` instead.
+   *   Not included if empty; nonempty implies {@link TermInfo.duplicate | duplicate}.
+   *   Please use {@link TermInfo.argUsage | argUsage} instead.
    */
   dup?: Set<number>,
   /**
@@ -186,8 +187,8 @@ export type FormatOptions = {
 };
 
 /**
- *  A version of FormatOptions with defaults plugged in,
- *       use for mandatory formatImpl implementation in Expr subclasses.
+ *  A version of {@link FormatOptions} with defaults plugged in,
+ *       use for mandatory {@link Expr.formatImpl | formatImpl()} implementation in {@link Expr} subclasses.
  */
 export type RefinedFormatOptions = { // ditto but with defaults plugged in
   terse?: boolean,
@@ -209,7 +210,7 @@ export type ToposortResult = { list: Expr[], env: Record<string, Named> };
 /**
  *   A combinatory logic expression.
  *
- *  Applications, variables, lambdas, combinators per se,
+ *  {@link App | Applications}, {@link FreeVar | variables}, {@link Lambda | lambdas}, combinators per se,
  *  and other expression subtypes all extend this class.
  *
  *  Expr itself cannot (or at least should not) be instantiated.
@@ -230,7 +231,7 @@ export abstract class Expr {
   /**  a brief description what the term does */
   note?: string;
   /**  the properties of the term, typically inferred from its behavior.
-   *      This is used internally when declaring Primitive / Alias terms.
+   *      This is used internally when declaring {@link Primitive} / {@link Alias} terms.
    */
   props?: TermInfo;
   /**  An estimated number of nodes in the expression tree.
@@ -241,7 +242,7 @@ export abstract class Expr {
   /**
    * Add metadata based on user-supplied values and/or the properties of the term itself.
    *
-   * Typically applied to named terms shortly after instantiation.
+   * Typically applied to {@link Named} terms shortly after instantiation.
    *
    * Experimental. Name and meaning may change in the future.
    *
@@ -250,7 +251,7 @@ export abstract class Expr {
    * @param {string} [options.note] - a brief description what the term does
    * @param {number} [options.arity] - number of arguments the term is waiting for (if known)
    * @param {string} [options.fancy] - how to display in html mode, e.g. &phi; instead of 'f'
-   * @param {boolean} [options.canonize] - whether to try to infer the properties
+   * @param {boolean} [options.canonize] - whether to try to {@link Expr.infer | infer} the properties
    * @param {number} [options.max] - maximum number of steps for inference, if canonize is true
    * @param {number} [options.maxArgs] - maximum number of arguments for inference, if canonize is true
    * @return {this}
@@ -294,7 +295,7 @@ export abstract class Expr {
   }
 
   /**
-   *  Replace all aliases in the expression with their definitions, recursively.
+   *  Replace all {@link Alias | aliases} in the expression with their definitions, recursively, using {@link Expr.traverse | traverse()}.
    * @return {Expr}
    */
   expand (): Expr {
@@ -312,14 +313,14 @@ export abstract class Expr {
    *
    *       Returned values may be decorated:
    *
-   *       SKI.control.prune will suppress further descending even if nothing was returned
-   *       SKI.control.stop will terminate further changes.
-   *       SKI.control.redo will apply the callback to the returned subtree, recursively.
+   *       {@link control.prune} will suppress further descending even if nothing was returned
+   *       {@link control.stop} will terminate further changes.
+   *       {@link control.redo} will apply the callback to the returned subtree, recursively.
    *
    *       Note that if redo was applied at least once to a subtree, a null return from the same subtree
    *       will be replaced by the last non-null value returned.
    *
-   *       The traversal order is leftmost-outermost, unless options.order = 'leftmost-innermost' is specified.
+   *       The traversal order is leftmost-outermost, unless {@link TraverseOptions.order | options.order} = 'leftmost-innermost' is specified.
    *       Short aliases 'LO' and 'LI' (case-sensitive) are also accepted.
    *
    *       Returns null if no changes were made, or the new expression otherwise.
@@ -373,7 +374,7 @@ export abstract class Expr {
   }
 
   /**
-   * Apply a {@link traverse} callback to the subterms of the expression, without changing the expression itself.
+   * Apply a {@link Expr.traverse | traverse()} callback to the subterms of the expression, without changing the expression itself.
    *
    * @protected
    * @param {Object} options
@@ -400,10 +401,10 @@ export abstract class Expr {
    *
    * null or undefined return value from combine() means "keep current value and descend further".
    *
-   * SKI.control provides primitives to control the folding flow:
-   *  - SKI.control.prune(value) means "use value and don't descend further into this branch";
-   *  - SKI.control.stop(value) means "stop folding immediately and return value".
-   *  - SKI.control.descend(value) is the default behavior, meaning "use value and descend further".
+   * {@link control} provides primitives to control the folding flow:
+   *  - {@link control.prune | prune}(value) means "use value and don't descend further into this branch";
+   *  - {@link control.stop | stop}(value) means "stop folding immediately and return value".
+   *  - {@link control.descend | descend}(value) is the default behavior, meaning "use value and descend further".
    *
    * This method is experimental and may change in the future.
    *
@@ -423,7 +424,7 @@ export abstract class Expr {
   }
 
   /**
-   *  Internal method for fold(), which performs the actual folding.
+   *  Internal method for {@link Expr.fold | fold()}, which performs the actual folding.
    *       Should be implemented in subclasses having any internal structure.
    *
    * @protected
@@ -440,7 +441,7 @@ export abstract class Expr {
    *        For each subtree, the function is given the term in the root position and
    *        a list of the results of folding its arguments.
    *
-   *        E.g. fold('x y (z t)', f) results in f(x, [f(y, []), f(z, [f(t, [])])])
+   *        E.g. {@link Expr.foldBottomUp | foldBottomUp}('x y (z t)', f) results in f(x, [f(y, []), f(z, [f(t, [])])])
    *
    * @example expr.foldBottomUp((head, tail) => {
    *    if (head.arity && head.arity <= tail.length) {
@@ -471,17 +472,17 @@ export abstract class Expr {
    *  lambda abstractions, and applications that start with a variable
    *  (i.e. is in beta-normal form).
    *
-   *  Upon successful operation, an object containing `normal: true` and
-   *  `expr: Expr`, as well as other properties such as `arity`, is returned.
+   *  Upon successful operation, an object containing {@link TermInfo.normal | normal} = true and
+   *  {@link TermInfo.expr | expr}, as well as other properties such as {@link TermInfo.arity | arity}, is returned.
    *
-   *  Otherwise, field `partialExpr: Expr` contains a partially computed
-   *  equivalent term so that inference can be restarted.
+   *  Otherwise, field {@link TermInfo.partialExpr | partialExpr} contains a partially computed
+   *  equivalent term so that {@link Expr.infer | inference} can be restarted.
    *
-   *  A `headNormal: boolean` flag indicates at least a head-normal form
+   *  A {@link TermInfo.headNormal | headNormal} flag indicates at least a head-normal form
    *  was reached, but full normal form was not achieved.
    *
    *  This method is used internally to compute properties of
-   *  named terms such as {@link Alias} or {@link Primitive}.
+   *  {@link Named} terms such as {@link Alias} or {@link Primitive}.
    *
    *  See {@link TermInfo} for the detailed description of returned properties.
    *
@@ -567,8 +568,8 @@ export abstract class Expr {
    * that give the initial expression when applied from left to right:
    * ((a, b), (c, d)) => [a, b, (c, d)]
    *
-   * This can be thought of as an opposite of apply:
-   * fun.apply(...arg).unroll() is exactly [fun, ...args]
+   * This can be thought of as an opposite of {@link Expr.apply | apply}:
+   * fun.apply(...arg).{@link Expr.unroll | unroll}() is exactly [fun, ...args]
    * (even if ...arg is in fact empty).
    *
    * @returns {Expr[]}
@@ -586,8 +587,8 @@ export abstract class Expr {
    * Lambda terms and applications will never match if used as plug
    * as they are impossible to compare without extensive computations.
    *
-   * Typically used on variables but can also be applied to other terms, e.g. aliases.
-   * See also Expr.traverse() for more flexible replacement of subterms.
+   * Typically used on variables but can also be applied to other terms, e.g. {@link Alias | aliases}.
+   * See also {@link Expr.traverse | Expr.traverse()} for more flexible replacement of subterms.
    *
    * @param {Expr} search
    * @param {Expr} replace
@@ -614,10 +615,10 @@ export abstract class Expr {
    * A returned value of a function means that further arguments are needed,
    *     and can be cached for when they arrive.
    *
-   * This method is between apply() which merely glues terms together,
-   *     and step() which reduces the whole expression.
+   * This method is between {@link Expr.apply | apply()}, which merely glues terms together,
+   *     and {@link Expr.step | step()}, which reduces the whole expression.
    *
-   * foo.invoke(bar) is what happens inside foo.apply(bar).step() before
+   * {@link Expr.invoke | foo.invoke}(bar) is what happens inside foo.apply(bar).step() before
    *     reduction of either foo or bar is attempted.
    *
    * The name 'invoke' was chosen to avoid confusion with either 'apply' or 'reduce'.
@@ -630,18 +631,18 @@ export abstract class Expr {
   }
 
   /**
-   *  iterate one step of a calculation.
+   *  Iterate one step of a calculation.
    * @return {{expr: Expr, steps: number, changed: boolean}}
    */
   step (): EvalResult { return { expr: this, steps: 0, changed: false } }
 
   /**
-   * Iteratively apply {@link step} to the expression until it's irreducible,
+   * Iteratively apply {@link Expr.step | step()} to the expression until it's irreducible,
    * or until the provided limits are reached.
    *
-   * Returns { expr: Expr, steps: number, final: boolean }.
+   * Returns an object with {@link EvalResult.expr | expr}, {@link EvalResult.steps | steps}, and {@link EvalResult.final | final} fields.
    *
-   * If { throw: true } is given and no irreducible form was reached within the limits, an error is thrown.
+   * If {@link EvalOptions.throw | throw} = true is given and no irreducible form was reached within the limits, an error is thrown.
    *
    * @sealed
    * @param {{max?: number, steps?: number, throw?: boolean}|Expr} [opt]
@@ -680,12 +681,12 @@ export abstract class Expr {
 
   /**
    * Returns an iterator of reduction steps of the expression, up to the provided limits.
-   * Each step is an object of { expr, steps, final }, same as in {@link run}.
+   * Each step is an object with {@link EvalResult.expr | expr}, {@link EvalResult.steps | steps}, and {@link EvalResult.final | final} fields, same as in {@link Expr.run | run()}.
    *
-   * Mnemonics: like {@link run} but slower.
+   * Mnemonics: like {@link Expr.run | run()} but slower.
    *
    * @remarks
-   * This method is final. Do not override, override {@link step} instead.
+   * This method is final. Do not override, override {@link Expr.step | step()} instead.
    *
    * @param {{max?: number}} options
    * @return {IterableIterator<{final: boolean, expr: Expr, steps: number}>}
@@ -719,7 +720,7 @@ export abstract class Expr {
 
   /**
    *  True is the expressions are identical, false otherwise.
-   *       Aliases are expanded.
+   *       {@link Alias | Aliases} are expanded.
    *       Bound variables in lambda terms are renamed consistently.
    *       However, no reductions are attempted.
    *
@@ -770,9 +771,9 @@ export abstract class Expr {
 
   /**
    *       Returns string representation of the expression.
-   *       Same as format() without options.
+   *       Same as {@link Expr.format | format()} without options.
    *
-   *       Use formatImpl() to override in subclasses.
+   *       Use {@link Expr.formatImpl | formatImpl()} to override in subclasses.
    * @return {string}
    * @sealed
    */
@@ -782,7 +783,7 @@ export abstract class Expr {
 
   /**
    * Whether the expression needs to be parenthesized when printed in terse mode.
-   * (see {@link format})
+   * (see {@link Expr.format | format()})
    * @param isFirst whether this is the first term in a sequence
    * @return {boolean}
    * @protected
@@ -804,25 +805,25 @@ export abstract class Expr {
   /**
    *          Stringify the expression with fancy formatting options.
    *          Said options mostly include wrappers around various constructs in form of ['(', ')'],
-   *          as well as `terse` and `html` flags that fill in appropriate defaults.
-   *          Format without options is equivalent to toString() and can be parsed back.
+   *          as well as {@link FormatOptions.terse | terse} and {@link FormatOptions.html | html} flags that fill in appropriate defaults.
+   *          Format without options is equivalent to {@link Expr.toString | toString()} and can be parsed back.
    *
    * @sealed
    *
    * @param   {Object} [options]  - formatting options
-   * @param   {boolean} [options.terse]   - whether to use terse formatting (omitting unnecessary spaces and parentheses)
-   * @param   {boolean} [options.html]    - whether to default to HTML tags & entities.
-   *                                If a named term has fancyName property set, it will be used instead of name in this mode.
-   * @param   {[string, string]} [options.brackets]  - wrappers for application arguments, typically ['(', ')']
-   * @param   {[string, string]} [options.var]       - wrappers for variable names
+   * @param   {boolean} [options.terse]   - whether to use {@link FormatOptions.terse | terse} formatting (omitting unnecessary spaces and parentheses)
+   * @param   {boolean} [options.html]    - whether to default to HTML tags & entities using {@link FormatOptions.html | html} formatting.
+   *                                If a named term has {@link Named.fancyName} set, it will be used instead of {@link Named.name} in this mode.
+   * @param   {[string, string]} [options.brackets]  - {@link FormatOptions.brackets | wrappers} for application arguments, typically ['(', ')']
+   * @param   {[string, string]} [options.var]       - {@link FormatOptions.var | wrappers} for variable names
    *                                (will default to &lt;var&gt; and &lt;/var&gt; in html mode).
-   * @param   {[string, string, string]} [options.lambda]    - wrappers for lambda abstractions, e.g. ['&lambda;', '.', '']
+   * @param   {[string, string, string]} [options.lambda]    - {@link FormatOptions.lambda | wrappers} for lambda abstractions, e.g. ['&lambda;', '.', '']
    *                                where the middle string is placed between argument and body
    *                                default is ['', '->', ''] or ['', '-&gt;', ''] for html
-   * @param   {[string, string]} [options.around]    - wrappers around (sub-)expressions.
+   * @param   {[string, string]} [options.around]    - {@link FormatOptions.around | wrappers} around (sub-)expressions.
    *                                individual applications will not be wrapped, i.e. (a b c) but not ((a b) c)
-   * @param   {[string, string]} [options.redex]     - wrappers around the starting term(s) that have enough arguments to be reduced
-   * @param   {Object<string, Expr>} [options.inventory]     - if given, output aliases in the set as their names
+   * @param   {[string, string]} [options.redex]     - {@link FormatOptions.redex | wrappers} around the starting term(s) that have enough arguments to be reduced
+   * @param   {Object<string, Expr>} [options.inventory]     - if given, output {@link Alias | aliases} in the {@link FormatOptions.inventory | inventory} as their names
    *                                and any other aliases as the expansion of their definitions.
    *                                The default is a cryptic and fragile mechanism dependent on a hidden mutable property.
    * @returns {string}
@@ -878,7 +879,7 @@ export abstract class Expr {
   }
 
   /**
-   *  Internal method for format(), which performs the actual formatting.
+   *  Internal method for {@link Expr.format | format()}, which performs the actual formatting.
    * @param {Object} options
    * @param {number} nargs
    * @returns {string}
@@ -942,7 +943,7 @@ export abstract class Expr {
 /**
  *  Application of two {@link Expr} terms.
  *
- *  Never ever call `new App(fun, arg)` directly, use `fun.apply(...args)` instead.
+ *  Never ever call `new App(fun, arg)` directly, use {@link Expr.apply | fun.apply(...args)} instead.
  */
 export class App extends Expr {
   fun: Expr;
@@ -1130,10 +1131,10 @@ let freeId = 0;
  * Given the functional nature of combinatory logic, variables are treated
  * as functions that we don't know how to evaluate just yet.
  *
- * Two variables are considered the same iff they have the same `name` and `scope` properties.
+ * Two variables are considered the same iff they have the same {@link Named.name | name} and {@link FreeVar.scope | scope} properties.
  * If `scope` is not given, the variable is only equal to itself.
  *
- * By convention, FreeVar.global is a constant denoting a global unbound variable.
+ * By convention, {@link FreeVar.global} is a constant denoting a global unbound variable.
  */
 export class FreeVar extends Named {
   /**
@@ -1193,7 +1194,7 @@ export class FreeVar extends Named {
  *  (see {@link Invocation}).
  *
  *  Note that as of current something like a=>b=>b(a) is not possible,
- *  use full form instead: a=>b=>b.apply(a).
+ *  use full form instead: a=>b=>{@link Expr.apply | b.apply}(a).
  *
  * @example new Primitive('K', x => y => x); // constant
  * @example new Primitive('Y', function(f) { return f.apply(this.apply(f)); }); // self-application
@@ -1215,11 +1216,11 @@ export class Primitive extends Named {
 }
 
 /**
- *  A pure term defined by a reduction rule, reducing in one step.
+ *  A pure term defined by a reduction rule, reducing in one {@link Expr.step | step}.
  *  May contain references to other terms, or even self-references.
  *
  *  Upon construction, a reduction function is compiled into JavaScript
- *  and saved in the `invoke` property.
+ *  and saved in the {@link Expr.invoke | invoke} property.
  *
  *  @example
  *  ```
@@ -1455,15 +1456,15 @@ function waitn (n: number): (e : Expr) => (arg: Expr) => Invocation {
  * Aliasing allows declaring new terms without a native implementation.
  * This is what happens when one writes `B = S(KS)K` in the interpreter.
  *
- * Aliases are transparent in terms of `equals` and `expect`;
- * for that reason, Alias.diag() in not adding to the indentation.
+ * Aliases are transparent in terms of {@link Expr.equals | equals()} and {@link Expr.expect | expect()};
+ * for that reason, {@link Alias.diag} is not adding to the indentation.
  *
- * Aliases have an `inline` property. Tf true, the alias will be replaced with its implementation
- * everywhere, unless specifically told otherwise e.g. by { inventory: { ... } } option of format().
+ * Aliases have an {@link Alias.inline | inline} property. If true, the alias will be replaced with its implementation
+ * everywhere, unless specifically told otherwise e.g. by the {@link FormatOptions.inventory | inventory} option of {@link Expr.format | format()}.
  *
  * Upon creation, the aliases arity is calculated (unless `canonize` is false).
  *
- * Upon evaluation, the alias will be replaced with its implementation,
+ * Upon evaluation by {@link Expr.run | run()}, the alias will be replaced with its implementation,
  * _unless_ it's not inline and has positive arity,
  * in which case it will wait for the required number of arguments before such replacement.
  */
@@ -1501,7 +1502,7 @@ export class Alias extends Named {
    * throughout this codebase.
    *
    * Replaces the old `outdated` attribute.
-   * Used by the parser when a term definition is removed or updated.
+   * Used when a term definition is removed or updated.
    *
    * May change in future versions, use with caution.
    *

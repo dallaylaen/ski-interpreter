@@ -215,12 +215,12 @@ export class Parser {
 
   /**
    *  Declare a new term
-   * If the first argument is an Alias, it is added as is.
-   * Otherwise, a new Alias or Primitive term (depending on impl type) is created.
-   * If note is not provided and this.options.annotate is true, an automatic note is generated.
+   * If the first argument is an {@link Alias}, it is added as is.
+   * Otherwise, a new {@link Alias} or {@link Primitive} term (depending on impl type) is created.
+   * If {@link AddOptions.note | note} is not provided and {@link ParseOptions.annotate | this.options.annotate} is true, an automatic note is generated.
    *
    * If impl is a function, it should have signature (Expr) => ... => Expr
-   * (see typedef Partial at top of expr.js)
+   * (see {@link Invocation}).
    *
    * @example ski.add('T', 'S(K(SI))K', 'swap combinator')
    * @example ski.add( ski.parse('T = S(K(SI))K') ) // ditto but one-arg form
@@ -230,10 +230,10 @@ export class Parser {
    * @param {Alias|String} term
    * @param {String|Expr|function(Expr):Partial} [impl]
    * @param {object|string} [options]
-   * @param {string} [options.note] - optional annotation for the term, default is auto-generated if this.options.annotate is true
-   * @param {boolean} [options.canonize] - whether to canonize the term's implementation, default is this.options.annotate
-   * @param {boolean} [options.fancy] - alternative HTML-friendly name for the term
-   * @param {number} [options.arity] - custom arity for the term, default is inferred from the implementation
+   * @param {string} [options.note] - optional annotation for the term, default is auto-generated if {@link ParseOptions.annotate | this.options.annotate} is true
+   * @param {boolean} [options.canonize] - whether to canonize the term's implementation, default is {@link ParseOptions.annotate | this.options.annotate}
+   * @param {boolean} [options.fancy] - alternative HTML-friendly name for the term; see {@link AddOptions.fancy}
+   * @param {number} [options.arity] - custom arity for the term; see {@link AddOptions.arity}; default is inferred from the implementation
    * @return {SKI} chainable
    */
   add (term: Named | string, impl?: Expr | string | ((arg: Expr) => Invocation), options?: AddOptions | string): this {
@@ -254,7 +254,7 @@ export class Parser {
   }
 
   /**
-   *  Internal helper for add() that creates an Alias or Primitive term from the given arguments.
+   *  Internal helper for {@link Parser.add | add()} that creates an {@link Alias} or {@link Primitive} term from the given arguments.
    * @param {Alias|string} term
    * @param {string|Expr|function(Expr):Partial} impl
    * @returns {Primitive|Alias}
@@ -279,7 +279,7 @@ export class Parser {
 
   /**
    *  Declare a new term if it is not known, otherwise just allow it.
-   *       Currently only used by quests.
+   *       Currently only used by quest definitions.
    *       Use with caution, this function may change its signature, behavior, or even be removed in the future.
    *
    * @experimental
@@ -383,8 +383,8 @@ export class Parser {
   }
 
   /**
-   * Export term declarations for use in bulkAdd().
-   * Alias'es and atomic (PureNative) terms are serialized.
+   * Export term declarations for use in {@link Parser.bulkAdd | bulkAdd()}.
+   * {@link Alias | Aliases} and {@link Atomic | atomic terms} are serialized.
    * @returns {string[]}
    */
   declare (): string[] {
@@ -524,7 +524,7 @@ export class Parser {
 
   /**
    *  Parse a single line of source code, without splitting it into declarations.
-   *       Internal, always use parse() instead.
+   *       Internal, always use {@link Parser.parse | parse()} instead.
    * @template T
    * @param {String} source S(KI)I
    * @param {{[keys: string]: Expr}} env

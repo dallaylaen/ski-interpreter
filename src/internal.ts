@@ -1,5 +1,7 @@
 /* utility types */
 
+import type { Expr } from './expr.ts';
+
 const alphabet = 'abcdefghijklmnopqrstuvwxyz';
 
 export class NameStream {
@@ -110,11 +112,11 @@ export type TraverseValue<T> = TraverseControl<T | null | undefined | void> | T 
 
 export class TraverseControl<T> {
   /**
-   *  A wrapper for values returned by fold/traverse callbacks
+   *  A wrapper for values returned by {@link Expr.fold | fold()} / {@link Expr.traverse | traverse()} callbacks
    *       which instructs the traversal to alter its behavior while
    *       retaining the value in question.
    *
-   *       This class is instantiated internally be `SKI.control.*` functions,
+   *       Instances are created internally by traversal-control helpers,
    *       and is not intended to be used directly by client code.
    *
    * @template T
@@ -145,8 +147,8 @@ export function unwrap<T> (value: TraverseValue<T>): [T?, TraverseDecorator?] {
 /**
  *  Prepare a self-referencing wrapper function for use as a fold/traverse control decorator.
  *
- *       If `fun` is created by `prepareWrapper`, then
- *       unwrap(fun(x)) will always return exactly [x, fun], and the second value can be checked with ===.
+ *       If `fun` is created by {@link prepareWrapper}, then
+ *       {@link unwrap}(fun(x)) will always return exactly [x, fun], and the second value can be checked with ===.
  *
  *       An optional label can be provided for debugging purposes.
  *

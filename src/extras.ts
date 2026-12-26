@@ -29,15 +29,15 @@ export type SearchOptions = {
   depth?: number;
   /** maximum number of tried terms before giving up */
   tries?: number;
-  /** whether to call infer() on each term; default true */
+  /** whether to call {@link Expr.infer | infer()} on each term; default true */
   infer?: boolean;
-  /** maximum number of steps in infer(), see {@link infer} */
+  /** maximum number of steps in {@link Expr.infer | infer()} */
   max?: number;
-  /** maximum number of arguments in infer(), see {@link infer} */
+  /** maximum number of arguments in {@link Expr.infer | infer()} */
   maxArgs?: number;
-  /** maximum size of a term in infer() before the calculation is aborted; see {@link infer} */
+  /** maximum size of a term in {@link Expr.infer | infer()} before the calculation is aborted */
   maxSize?: number;
-  /** prevents skipping equivalent terms. Always true if infer is false. */
+  /** prevents skipping equivalent terms. Always true if {@link SearchOptions.infer | infer} is false. */
   noskip?: boolean;
   /** reset all weight defaults and sort terms based solely on their size.
    *  if weights are also present, they will be added on top.
@@ -51,7 +51,7 @@ export type SearchOptions = {
 export type SearchCallback<T> = (e: Expr, props: TermInfo) => (SearchCallbackResult<T> | number | undefined);
 /** Yielded by the search generator on every progress tick and on each found term. */
 export type SearchProgress<T> = {
-  /** The found expression; present only when found is defined. */
+  /** The found expression; present only when {@link SearchProgress.found | found} is defined. */
   expr?: Expr;
   /** Why we should care about this term (e.g. when construction multiple terms from a basis)
    *  or simply true if there are no important details aside from the term itself.
@@ -68,10 +68,10 @@ export type SearchProgress<T> = {
   gen: number;
   /** The total number of terms created during the search. */
   total: number;
-  /** The number of generated terms on which the infer() method was called */
+  /** The number of generated terms on which {@link Expr.infer | infer()} was called */
   inferred: number;
   /** The number of terms that were actually passed to the predicate
-   *  Unless inference is turned off, probed <= inferred <= total.
+   *  Unless inference is turned off, {@link SearchProgress.probed | probed} <= {@link SearchProgress.inferred | inferred} <= {@link SearchProgress.total | total}.
    */
   probed: number;
   /**  The entire search cache reference.
@@ -141,7 +141,7 @@ export function checkFormatOptions (raw: unknown): { value: FormatOptions } | { 
 /**
  * Find out if two expressions are computationally equivalent.
  *
- * Unlike equals(), this function will attempt to normalize both expressions
+ * Unlike {@link Expr.equals | equals()}, this function will attempt to normalize both expressions
  * before comparing.
  *
  * @experimental
@@ -166,8 +166,8 @@ export function equiv (e1: Expr, e2: Expr, options = {}): EquivResult {
 }
 
 /**
- *  Recursively replace all instances of Expr in a data structure with
- *       respective string representation using the format() options.
+ *  Recursively replace all instances of {@link Expr} in a data structure with
+ *       respective string representation using the {@link Expr.format | format()} options.
  *       Objects of other types and primitive values are eft as is.
  *
  *       May be useful for debugging or diagnostic output.
@@ -206,18 +206,18 @@ const WEIGHTS: Record<string, number> = {
  * @template T - The 'evidence' type showing why a term is of interest.
  * Can be `true` if we only care about the term(s) themseves, of just want one term.
  *
- * Given a seed set of expressions, search for expression(s) that match the predicate
+ * Given a seed set of {@link Expr | expressions}, search for expression(s) that match the {@link SearchCallback | predicate}
  * by applying already known expressions to one another.
  * Seen terms are organized into generations, with gen(seed) = 0
  * and gen(g f) == gen(g) + gen(f) + 1 + an optional offset
  * (e.g. we want to study duplicating terms later than the discarding ones).
  *
  * The predicate receives a term and its inferred properties
- * (if `infer` is false, a dummy constant will be given instead)
+ * (if {@link SearchOptions.infer | infer} is false, a dummy constant will be given instead)
  * and returns an object with the following optional properties:
- * - `found`: T - if present, this term is of interest and will be yielded in the result;
- * - `stop`: boolean - if true, the search stops after yielding, independent of `found`;
- * - `offset`: a number with the following meaning:
+ * - {@link SearchCallbackResult.found | found}: T - if present, this term is of interest and will be yielded in the result;
+ * - {@link SearchCallbackResult.stop | stop}: boolean - if true, the search stops after yielding, independent of {@link SearchCallbackResult.found | found};
+ * - {@link SearchCallbackResult.offset | offset}: a number with the following meaning:
  *   - negative: discard the expression entirely;
  *   - 0: keep the expression to compute further terms;
  *   - n >0: keep the expression, but delay its use by n generations.
@@ -226,11 +226,11 @@ const WEIGHTS: Record<string, number> = {
  * An intermediate result is yielded, when:
  *   - a term is found (`found === true`) and/or the search is stopped (`stop === true`);
  *   - a new generation is started;
- *   - the number of tries since the last yield exceeds `progressInterval`.
+ *   - the number of tries since the last yield exceeds {@link SearchOptions.progressInterval | progressInterval}.
  * Such approach allows implementing progress bars
  * and prevents the search from blocking for too long.
  *
- * options.weights is measured in generations may include:
+ * {@link SearchOptions.weights | options.weights} is measured in generations may include:
  *     - normal    - delay terms that didn't reach a normal form (default: 3)
  *     - proper    - delay terms that aren't proper combinators
  *     - duplicate - delay terms that duplicate arguments
@@ -351,10 +351,10 @@ export function * search<T> (seed: Expr[], options: SearchOptions, predicate: Se
  *  Returns a series of lambda terms equivalent to the given expression,
  *       up to the provided computation steps limit.
  *
- *       Unlike infer(), this will always return something,
+ *       Unlike {@link Expr.infer | infer()}, this will always return something,
  *       even if the expression has no normal form.
  *
- *       See also Expr.walk() and extras.toSKI().
+ *       See also {@link Expr.walk | Expr.walk()} and {@link toSKI}.
  *
  * @param {Expr} expr
  * @param {{
@@ -395,7 +395,7 @@ export function * toLambda (expr: Expr, options: { max?: number, maxArgs?: numbe
  *     Returns an iterator yielding the intermediate expressions,
  *     along with the number of steps taken to reach them.
  *
- *     See also Expr.walk() and extras.toLambda().
+ *     See also {@link Expr.walk | Expr.walk()} and {@link toLambda}.
  *
  * @param {Expr} expr
  * @param {{max?: number}} [options]

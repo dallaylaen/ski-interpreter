@@ -88,7 +88,7 @@ export type QuestVerifyOptions = {
 }
 
 /**
- *  A combinator problem with a set of test cases for the proposed solution.
+ *  A combinator problem with a set of {@link QuestCase | test cases} for the proposed solution.
  * @param {QuestSpec} options
  * @example const quest = new Quest({
  *    input: 'identity',
@@ -183,7 +183,7 @@ export class Quest {
   }
 
   /**
-   *   Display allowed terms based on what engine thinks of this.env + this.restrict.allow
+   *   Display allowed terms based on what {@link Quest.engine | engine} thinks of {@link Quest.env | this.env} + {@link Quest.restrict | this.restrict.allow}, using {@link Parser.showRestrict | Parser.showRestrict()}.
    *   @return {string}
    */
   allowed () {
@@ -234,7 +234,7 @@ export class Quest {
   }
 
   /**
-   *  Statefully parse a list of strings into expressions or fancy aliases thereof.
+   *  Statefully parse a list of strings into {@link Expr | expressions} or fancy {@link Alias | aliases} thereof.
    * @param {string[]} input
    * @return {{terms: Expr[], weight: number}}
    */
