@@ -1,29 +1,15 @@
+import { describe, it, before } from 'mocha';
 import { expect } from 'chai';
 
 import { SKI } from '../../../src/index';
-import { Expr, TermInfo } from '../../../src/expr';
-import { SearchCallback, SearchOptions, SearchProgress } from '../../../src/extras';
+import { Expr, TermInfo, App } from '../../../src/expr';
+import {
+  SearchCallback,
+  SearchOptions,
+  SearchProgress,
+} from '../../../src/extras';
 import { isInstanceOf } from '../../lib/assert';
 const { search } = SKI.extras;
-
-/**
- * Consume the search generator and return a summary object that mirrors the
- * old SearchResult shape so the existing check() helper still works.
- * Also accumulates all found expressions in res.found[].
- */
-function runSearch<T> (seed: Expr[], options: SearchOptions, predicate: SearchCallback<T>) {
-  const gen = search(seed, options, predicate);
-  let last: SearchProgress<T> | undefined;
-  const found: Expr[] = [];
-  for (const progress of gen) {
-    last = progress;
-    if (progress.found && progress.expr !== undefined)
-      found.push(progress.expr);
-  }
-  // The last yielded progress (or a synthetic one if the generator was empty)
-  const base = last ?? { gen: 0, total: 0, probed: 0, cache: [[]] };
-  return { ...base, expr: found[0], found };
-}
 
 describe('SKI.extras.search', () => {
   const vars = SKI.vars();
@@ -63,16 +49,6 @@ describe('SKI.extras.search', () => {
       expect(Object.keys(uniq).length).to.equal(total);
     });
 
-    it('yields step:true at generation boundaries', () => {
-      const steps: number[] = [];
-      for (const p of SKI.extras.search([x, y], { depth: 3, infer: false }, () => ({ found: true }))) {
-        if (p.newGen)
-          steps.push(p.gen);
-      }
-
-      expect(steps).to.deep.equal([1, 2]);
-    });
-
     it('yields found:true only when predicate returns found', () => {
       const foundYields: (Expr | undefined)[] = [];
       for (const p of SKI.extras.search([x, y], { depth: 3, infer: false },
@@ -93,13 +69,6 @@ describe('SKI.extras.search', () => {
       }
       // only the first seed term is probed before stop
       expect(count).to.equal(1);
-    });
-
-    it('returns all found terms when stop is not set', () => {
-      const res = runSearch([x, y], { depth: 3, infer: false },
-        (e: Expr) => (e === x || e === y) ? { found: true } : 0
-      );
-      expect(res.found.length).to.be.greaterThanOrEqual(2);
     });
 
     it('terminates if no more terms could be generated', () => {
@@ -133,20 +102,80 @@ describe('SKI.extras.search', () => {
     });
   });
 
-  check('finds S', [SKI.S], {}, (e: Expr) => e === SKI.S ? { found: true, stop: true } : 0);
-  check('finds I', [SKI.S, SKI.K], {}, (e: Expr) => getsto(e, [x], x) ? { found: true, stop: true } : 0);
-  check('finds nothing and terminates', [SKI.S, SKI.K], { tries: 100 },
-    () => { return { offset: -1 }; },
-    (res) => {
-      expect(res.expr).to.equal(undefined);
-      expect(res.total).to.equal(2);
-    });
-  check('finds B', [SKI.S, SKI.K], {},
-    (e: Expr) => getsto(e, [x, y, z], x.apply(y.apply(z))) ? { found: true, stop: true } : 0);
-  check('tries exhausted', [SKI.S, SKI.K], { tries: 10, depth: 5 }, () => 0, (res) => {
-    expect(res.expr).to.equal(undefined);
-    expect(res.total).to.equal(10);
-  });
+  describeSearch(
+    'finds self',
+    [SKI.S, SKI.K],
+    {},
+    (e, p) => e === SKI.K ? { found: true, stop: true } : 0,
+    [['K']],
+    ({ progress }) =>
+      expect(progress[progress.length - 1].total).lessThanOrEqual(2)
+  )
+
+  describeSearch(
+    'finds I',
+    [SKI.S, SKI.K],
+    {},
+    (e, p) => (p.expr + '' === 'a->a') ? { found: true, stop: true } : 0,
+    [['SKK', 'SKS']],
+  );
+
+  describeSearch(
+    'finds nothing',
+    [SKI.B, SKI.C, SKI.I],
+    { tries: 1000 },
+    (e, p) => p.discard ? { found: true, stop: true } : 0,
+    [],
+    ({ progress }) => {
+      expect(progress.length).to.be.greaterThan(0);
+      expect(progress[progress.length - 1].total).to.equal(1000);
+    }
+  )
+
+  describeSearch(
+    'finds B',
+    [SKI.S, SKI.K],
+    {},
+    (e, p) => getsto(e, [x, y, z], x.apply(y.apply(z))) ? { found: true, stop: true } : 0,
+    ['S(KS)K'], // yes exactly this form
+  );
+
+  describeSearch(
+    'tries exhausted',
+    [SKI.K.apply(SKI.K.apply(SKI.I))],
+    {},
+    (e, p) => ({ found: true }),
+    ['N=K(KI); N', 'N=K(KI); NN', 'N=K(KI); NNN'],
+    ({ found }) => {
+      expect(found.length).to.equal(3);
+      expect(found.map(entry => entry?.props?.expr + ''))
+        .to.deep.equal(['a->b->c->c', 'a->b->b', 'a->a']);
+    }
+  )
+
+  describeSearch(
+    'honors depth',
+    [x, y, z],
+    { depth: 3 },
+    (e, p) => e instanceof App && e.fun === e.arg ? { found: true } : 0,
+    [x.apply(x), y.apply(y), z.apply(z)],
+    ({ progress, trace }) => {
+      // console.log(trace.map (s => s + ''));
+      expect(progress[progress.length - 1].total).to.equal(3 + 9 + 27 * 2, 'all combos of 3 vars');
+    }
+  );
+
+  describeSearch(
+    'Catalan numbers',
+    [x],
+    { depth: 5, infer: false },
+    () => ({ found: true }),
+    undefined,
+    ({ progress, trace, found }) => {
+      const jumps = progress.filter( p => p.newGen);
+      expect(jumps.map(p => p.total)).to.deep.equal([1, 2, 4, 9, 23, 65]);
+    }
+  );
 
   describe('new semantics', () => {
     it('found and stop are orthogonal: found without stop keeps searching', () => {
@@ -179,69 +208,130 @@ describe('SKI.extras.search', () => {
   });
 });
 
-function check<T> (
-  name: string,
+function describeSearch<T> (
+  comment: string,
   seed: Expr[],
   options: SearchOptions,
   predicate: SearchCallback<T>,
-  extras?: (res: ReturnType<typeof runSearch<T>>, trace: { e: Expr, props: TermInfo }[]) => void
-) {
-  describe(name, () => {
-    const trace: { e: Expr, props: TermInfo }[] = [];
-    const wrap: SearchCallback<T> = (e, props) => {
-      trace.push({ e, props });
-      return predicate(e, props);
-    };
+  expected?: (string|Expr|(string|Expr)[])[],
+  extras?: (input: {trace: Expr[], found: SearchProgress<T>[], progress: SearchProgress<T>[], last: SearchProgress<T>}) => void): void {
+  describe(comment, () => {
+    const maxCpu = 1000000;
 
-    const res = runSearch(seed, { tries: 100000, ...options }, wrap);
-    it('returns expected fields', () => {
-      expect(res).to.be.an('object');
-      expect(res.total).to.be.a('number');
-      expect(res.probed).to.be.a('number');
-      expect(res.gen).to.be.a('number');
+    const ski = new SKI();
+    const exp = expected ? coerseToOr(ski, expected) : undefined;
 
-      if (res.expr !== undefined)
-        expect(res.expr).to.be.instanceOf(SKI.classes.Expr);
+    const trace: Expr[] = [];
+    const progress: SearchProgress<T>[] = [];
+    const found: SearchProgress<T>[] = [];
 
-      expect(res.gen).to.be.within(0, (options.depth ?? 16) + 1);
-      expect(res.probed).to.be.lessThanOrEqual(res.total);
-      expect(res.probed).to.equal(trace.length);
-    });
-
-    if (res.expr !== undefined) {
-      it('actually found an expression matching the predicate', () => {
-        const props = res.expr!.infer({ max: options.max, maxArgs: options.maxArgs });
-        const raw = predicate(res.expr!, props);
-        const result = typeof raw === 'number' ? { found: raw > 0 } : (raw ?? {});
-        expect(result.found).to.equal(true);
-      });
-    }
-
-    it('doesn\'t probe duplicates', () => {
-      const seen: Record<string, boolean> = {};
-      for (const { e } of trace) {
-        expect(seen[e + '']).to.equal(undefined);
-        seen[e + ''] = true;
+    before(() => {
+      const gen = search(
+        seed,
+        { tries: 10000, max: 200, maxArgs: 7, ...options },
+        (e, p) => { trace.push(e); return predicate(e, p) },
+      );
+      const t0 = process.cpuUsage();
+      for (const tick of gen) {
+        if (process.cpuUsage(t0).user > maxCpu)
+          throw new Error('search failed to complete in ' + maxCpu + ' microseconds');
+        progress.push(tick);
+        if (tick.found)
+          found.push(tick);
       }
     });
 
-    if (options.infer && !options.noskip) {
-      it('skips duplicates based on inference', () => {
-        const seen: Record<string, boolean> = {};
-        for (const { props } of trace) {
-          if (props.expr) {
-            expect(seen[props.expr + '']).to.equal(undefined);
-            seen[props.expr + ''] = true;
+    it('hit every combination once', () => {
+      expect(duplicates(trace.map(s => s + ''))).to.deep.equal([]);
+    });
+
+    it('has correct metadata', () => {
+      expect(progress.length).to.be.greaterThan(0, 'at least one entry in trace');
+
+      const max = {
+        gen:    0,
+        probed: 0,
+        total:  0,
+      };
+      for (let i = 0; i < progress.length; i++) {
+        try {
+          const entry = progress[i];
+          expect(entry.total).to.be.greaterThanOrEqual(max.total, 'total grows');
+          expect(entry.gen).to.be.greaterThanOrEqual(max.gen, 'generation grows');
+          expect(entry.probed).to.be.greaterThanOrEqual(max.probed, 'probed grows');
+          expect(!!entry.stop).to.equal(i === progress.length - 1, 'stop flag only on last entry');
+          expect(entry.probed).to.be.within(0, entry.total, '0 < probed < total');
+
+          if (entry.newGen)
+            expect(entry.gen).to.be.greaterThanOrEqual(max.gen, 'generation jump when newGen');
+          else
+            expect(entry.gen).to.equal(max.gen, 'no generation jump');
+
+          max.gen = Math.max(max.gen, entry.gen);
+          max.probed = Math.max(max.probed, entry.probed);
+          max.total = Math.max(max.total, entry.total);
+
+          if ('found' in entry) {
+            expect(entry.expr).to.be.an.instanceOf(Expr);
+            expect(entry.props).to.be.an.instanceOf(Object);
           }
+        } catch (e) {
+          console.error('full search response: ', progress);
+          e.message = 'entry[' + i + ']: ' + e.message;
+          throw e;
         }
+      }
+    });
+
+    it('includes correct inference', () => {
+      for (const entry of found) {
+        const { expr, props } = entry;
+        expect(expr).to.be.an.instanceOf(Expr);
+        expect(props).to.be.an.instanceOf(Object);
+        expect(props.normal).to.be.a('boolean');
+        if (props.normal)
+          expect(props.arity).to.be.a('number');
+      }
+    });
+
+    if (exp) {
+      it('returned expected number of results', () => {
+        expect(found.length).to.equal(exp.length);
       });
+      for (const bag of exp) {
+        it('found exactly once any of ' + bag.map(e => e.toString()).join(' | '), () => {
+          const matches = found.filter(
+            entry => bag.some(expr => expr.equals(entry.expr!)));
+          expect(matches.length).to.equal(1);
+        });
+      }
     }
 
     if (extras) {
-      it('passes user conditions', () => {
-        extras(res, trace);
+      it('honors extra conditions', () => {
+        extras({
+          trace,
+          found,
+          progress,
+          last: found[found.length - 1],
+        });
       });
     }
+  });
+}
+
+function coerseToOr (ski: SKI, list: ((string|Expr)[]|string|Expr)[] ): Expr[][] {
+  return list.map(
+    entry => (Array.isArray(entry) ? entry : [entry])
+      .map(s => typeof s === 'string' ? ski.parse(s) : s))
+}
+
+function duplicates<T> (list: T[]): T[] {
+  const seen = new Set<T>();
+  return list.filter(s => {
+    const out = seen.has(s);
+    seen.add(s);
+    return out;
   });
 }
 

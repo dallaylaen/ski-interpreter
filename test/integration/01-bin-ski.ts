@@ -104,10 +104,11 @@ describe('ski CLI', () => {
       ]);
       expect(exitCode).to.equal(0);
       const lines = stdout.split('\n');
+      expect(lines[lines.length - 1]).to.equal('', 'ends with a newline');
+      lines.pop();
       expect(lines.filter(s => !s.match(/^\/\//)).length)
         .to.equal(3, 'Exactly 3 unique terms here');
-      expect(lines[lines.length - 1]).to.equal('', 'EOL at EOF');
-      expect(lines[lines.length - 2]).to.match(/^\/\/ \[\d+] \d+\/\d+/ );
+      expect(lines[lines.length - 1]).to.match(/^\/\/ \[\d+] \d+\/\d+/, 'last line = comment' );
     });
 
     it('rejects --target when enumerating', () => {
