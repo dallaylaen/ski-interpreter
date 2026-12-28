@@ -5,7 +5,7 @@ import {
   prepareWrapper,
   TraverseValue,
   NameStream,
-} from './internal.ts';
+} from './util.ts';
 
 const DEFAULTS = {
   max:     1000,

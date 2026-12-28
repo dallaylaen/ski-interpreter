@@ -3,7 +3,7 @@
  */
 'use strict';
 
-import { Tokenizer, restrict } from './internal.ts';
+import { Tokenizer, restrict } from './util.ts';
 import {
   Expr, FreeVar, Lambda, Church, Alias, Primitive, Named, Invocation, RefinedFormatOptions, toposort,
   Atomic,
