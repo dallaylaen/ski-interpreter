@@ -146,8 +146,9 @@ program
     + 'A target term is denoted by either an equivalent expression,\n'
     + 'or a set of equations (see -t below).\n'
     + 'In target-search mode, if no target is given, the first expression in the list is used as one.\n'
-    + 'With --enumerate, every positional expression is used as a seed, and all terms are printed.\n',
-    'Expressions are returned as <name> = <expr>.'
+    + 'With --enumerate, every positional expression is used as a seed, and all terms are printed.\n'
+    + 'Currently supported weights: "normal", "proper", "duplicate", "regular".\n'
+    + 'Expressions are returned as <name> = <expr>.'
   )
   .option('-t, --target <condition>', 'Target condition to satisfy, syntax: '
   + '"<id>: <expr> == <expr> [&& <expr> == <expr>]..." (may be repeated)',
