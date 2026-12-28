@@ -201,6 +201,7 @@ const WEIGHTS: Record<string, number> = {
   normal:    3,
   proper:    1,
   duplicate: 1,
+  regular:   1,
 }
 /**
  * @template T - The 'evidence' type showing why a term is of interest.
@@ -335,6 +336,7 @@ export function * search<T> (seed: Expr[], options: SearchOptions, predicate: Se
             ? (props.expr ? 0 : weights.normal)
               + (props.duplicate ? weights.duplicate : 0)
               + (props.proper ? 0 : weights.proper)
+              + (props.headIndex === 0 && props.argUsage?.[0] === 1 ? 0 : weights.regular)
             : 0;
           const finalOffset = (res.offset ?? 0) + Math.max(inferOffset, 0);
           store(term, gen, finalOffset);

@@ -115,11 +115,21 @@ describe('SKI.extras.search', () => {
 
     it('honors maxSize option', () => {
       const gen = SKI.extras.search([SKI.K], { depth: 20, maxSize: 3 }, (_: Expr, p: TermInfo) => (p.normal ? { found: true, offset: 0 } : -1));
+      const trace = [];
+      let total = 0;
       for (const p of gen) {
-        if (p.expr && p.expr.size !== undefined)
-          expect(p.expr.size).to.be.lessThanOrEqual(3);
+        const { expr } = p;
+        total = Math.max(total, p.total);
+        if (!expr)
+          continue; // empty progress tick
+        trace.push(expr + '');
+        if (expr && expr.size !== undefined)
+          expect(expr.size).to.be.lessThanOrEqual(3);
         expect(p.gen).to.be.below(9);
       }
+
+      expect(total).to.be.below(trace.length * trace.length + trace.length + 1);
+      expect(trace).to.deep.equal(['K', 'KK', 'K(KK)']);
     });
   });
 
