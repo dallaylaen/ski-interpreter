@@ -53,6 +53,8 @@ export type SearchCallback<T> = (e: Expr, props: TermInfo) => (SearchCallbackRes
 export type SearchProgress<T> = {
   /** The found expression; present only when {@link SearchProgress.found | found} is defined. */
   expr?: Expr;
+  /** The expr's inferred properties, if any */
+  props?: TermInfo;
   /** Why we should care about this term (e.g. when construction multiple terms from a basis)
    *  or simply true if there are no important details aside from the term itself.
    */
@@ -288,9 +290,9 @@ export function * search<T> (seed: Expr[], options: SearchOptions, predicate: Se
 
   // sieve through the seed
   for (const term of seed) {
-    const { res } = maybeProbe(term);
+    const { res, props } = maybeProbe(term);
     if (res.found !== undefined)
-      yield { expr: term, found: res.found, gen: 0, total, inferred, probed, cache };
+      yield { expr: term, props, found: res.found, gen: 0, total, inferred, probed, cache };
     if (res.stop) {
       // ensure at least one progress tick is always yielded
       yield { stop: true, gen: 0, total, inferred, probed, cache };
@@ -301,7 +303,8 @@ export function * search<T> (seed: Expr[], options: SearchOptions, predicate: Se
 
   let lastProgress = 0;
 
-  for (gen = 1; gen < depth; gen++) {
+  while (gen <= depth) {
+    gen++;
     yield { newGen: true, gen, total, inferred, probed, cache };
     if (!hasUpperHalf(gen, cache))
       break;
@@ -323,7 +326,7 @@ export function * search<T> (seed: Expr[], options: SearchOptions, predicate: Se
           const { res, props } = maybeProbe(term);
 
           if (res.found !== undefined)
-            yield { expr: term, found: res.found, gen, total, inferred, probed, cache };
+            yield { expr: term, props, found: res.found, gen, total, inferred, probed, cache };
           if (res.stop) {
             yield { stop: true, gen, total, inferred, probed, cache };
             return;
